@@ -130,6 +130,10 @@ export function SettingsPanel() {
   const [confirmReset, setConfirmReset] = useState(false);
   return (
     <div className="space-y-3">
+      <Card title="🎓 Oyun rehberi">
+        <div className="text-xs text-slate-400">Arayüzü adım adım tanıtan rehberi tekrar izle.</div>
+        <Button className="mt-2" onClick={() => useGame.getState().startTour()}>Rehberi başlat</Button>
+      </Card>
       <Card title="İstasyon adı">
         <div className="flex gap-2">
           <input value={name} maxLength={32} onChange={(e) => setName(e.target.value)} className="h-9 flex-1 rounded-lg border border-slate-600 bg-slate-900 px-2 text-sm outline-none focus:border-amber-500" />

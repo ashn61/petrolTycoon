@@ -153,6 +153,7 @@ export interface GameStats {
   totalWashes: number;
   totalServices: number;
   totalMarketSales: number;
+  acquisitions?: number;
   fuelOrders: number;
   hires: number;
   bestDayRevenue: number;
@@ -165,7 +166,43 @@ export interface Notification {
   time: number;
 }
 
-export type RegionId = 'koy' | 'sahil' | 'merkez' | 'sanayi' | 'otoyol';
+export type RegionId = 'koy' | 'sahil' | 'merkez' | 'sanayi' | 'otoyol' | 'kasaba' | 'orman' | 'baglar' | 'gol';
+
+export type RivalStrategy = 'ucuz' | 'dengeli' | 'premium';
+
+/** An AI-run competitor chain. */
+export interface RivalState {
+  id: string;
+  name: string;
+  short: string;
+  color: string;
+  strategy: RivalStrategy;
+  money: number;
+  regions: RegionId[];
+  /** day each region was acquired (for growth) */
+  since: Partial<Record<RegionId, number>>;
+  reputation: number;
+  /** revenue of the last finished day */
+  dayRevenue: number;
+  totalRevenue: number;
+  /** price campaign: region and end time (absolute game minutes) */
+  campaign?: { region: RegionId; until: number };
+  /** left the market */
+  out?: boolean;
+}
+
+export interface RivalNews {
+  day: number;
+  text: string;
+  color: string;
+}
+
+/** Company league table, refreshed daily. */
+export interface Standing {
+  rank: number;
+  total: number;
+  share: number; // 0..1 market share of yesterday's revenue
+}
 
 /** Per-station state (each station has its own pumps, stock, prices, staff...). */
 export interface StationState {
@@ -214,6 +251,12 @@ export interface CompanyGlobals {
   stationCount: number;
   /** test helpers toggled in Settings */
   cheats?: { infiniteMoney?: boolean; unlockAll?: boolean };
+  /** competitor chains */
+  rivals: RivalState[];
+  rivalNews: RivalNews[];
+  standing: Standing;
+  /** guided tour seen (per save) */
+  tutorialDone?: boolean;
 }
 
 /** Persisted root: the company and all of its stations. */

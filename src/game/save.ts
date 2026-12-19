@@ -4,6 +4,7 @@ import { SAVE_VERSION } from './config/balance';
 import { createInitialCompany, createStation } from './initialState';
 import { STATION_KEYS } from './lens';
 import type { CompanyState } from './types';
+import { sanitizeRivals } from './systems/rivals';
 
 /** Optional save slot from the URL (?slot=test) — keeps test/preview sessions separate. */
 export const saveSlot = (() => {
@@ -79,7 +80,7 @@ function migrate(raw: AnyObj): CompanyState {
     version: SAVE_VERSION,
   };
   merged.gameOver = !!merged.gameOver;
-  return merged;
+  return sanitizeRivals(merged);
 }
 
 export function saveGame(state: CompanyState): boolean {

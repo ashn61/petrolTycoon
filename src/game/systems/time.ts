@@ -19,6 +19,8 @@ import { REGION_MAP } from '../config/regions';
 import { applyTo, questView } from '../lens';
 import { addExpense, addIncome, addXp, notify } from './common';
 import { autoOrderCheck } from './economy';
+import { rivalsDaily } from './rivals';
+import { rivalPrice } from '../config/rivals';
 import { generateCandidates, updateMoraleHourly } from './staff';
 
 export function rollWeather(s: CompanyState): CompanyState {
@@ -84,7 +86,10 @@ function marketPrices(c: CompanyState): CompanyState {
       const fuels = { ...st.fuels };
       const mul = REGION_MAP[st.regionId]?.competitor ?? 1;
       for (const f of Object.keys(fuels) as FuelType[]) {
-        const competitor = wholesale[f] * (1.1 + Math.random() * 0.05) * mul;
+        let competitor = wholesale[f] * (1.1 + Math.random() * 0.05) * mul;
+        // a rival chain next door sets the local price
+        const rp = rivalPrice(c, st.regionId, wholesale[f]);
+        if (rp != null) competitor = Math.max(wholesale[f] * 1.04, Math.min(competitor, rp));
         fuels[f] = { ...fuels[f], wholesale: wholesale[f], competitor: +competitor.toFixed(2) };
       }
       return { ...st, fuels };
@@ -126,6 +131,7 @@ export function endOfDay(c: CompanyState): DayEndResult {
     rainedToday: next.weather === 'yagmurlu',
     stats: { ...next.stats, bestDayRevenue: Math.max(next.stats.bestDayRevenue, revenue) },
   };
+  next = rivalsDaily(next);
   next = marketPrices(next);
   next = { ...next, candidates: generateCandidates(day), candidatesDay: day };
 

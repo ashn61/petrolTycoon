@@ -20,6 +20,7 @@ import {
 import { UPGRADE_MAP, type UpgradeMods } from './config/content';
 import { REGION_MAP } from './config/regions';
 import type { FuelType, GameState, MarketItemId, StaffMember, StaffRole, UpgradeId } from './types';
+import { rivalPressure } from './config/rivals';
 
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -161,6 +162,8 @@ export function trafficMultiplier(s: GameState): number {
   m *= 1 + (marketLevel(s) - 1) * 0.06;
   if (has(s, 'car_wash')) m *= 1.04;
   if (isNight(s.time) && has(s, 'canopy_led')) m *= 1.2;
+  // competitor stations on the same road take their share
+  if (s.rivals) m *= 1 - rivalPressure(s, s.regionId);
   return m * mods(s).traffic;
 }
 

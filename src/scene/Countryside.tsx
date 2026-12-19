@@ -42,7 +42,9 @@ function builtUp(theme: CellTheme, lx: number, lz: number) {
     case 'village':
       return Math.abs(lx) < 175 && lz > -180 && lz < 180; // koy fields / Bağlar vineyard
     case 'lake':
-      return lz > -150 && lz < 30;
+      return lz > -60 && lz < 215;
+    case 'forest':
+      return lz > -60 && lz < 62;
     case 'highway':
       return lz > -70 && lz < 70;
     default:

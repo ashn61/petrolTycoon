@@ -2,6 +2,7 @@ import { FUELS, MARKET_ITEMS, MARKET_ITEM_IDS, SAVE_VERSION, SERVICE_BASE_PRICE,
 import type { CompanyState, DayLedger, FuelType, MarketItemId, MarketItemState, RegionId, StationState } from './types';
 import { REGION_MAP } from './config/regions';
 import { generateCandidates } from './systems/staff';
+import { createRivals } from './config/rivals';
 
 export function emptyLedger(day: number): DayLedger {
   return {
@@ -91,6 +92,10 @@ export function createInitialCompany(companyName = 'Yolüstü Petrol'): CompanyS
     gameOver: false,
     lastWeeklyReportDay: 0,
     stationCount: 1,
+    rivals: createRivals(),
+    rivalNews: [],
+    standing: { rank: 1, total: 4, share: 0.25 },
+    tutorialDone: false,
     stations: [first],
     activeStation: first.stationId,
   };

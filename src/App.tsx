@@ -13,6 +13,8 @@ import { SuppliersPanel } from './ui/panels/SuppliersPanel';
 import { QuestsPanel, SettingsPanel, StatsPanel } from './ui/panels/MiscPanels';
 import { Button, Stat, num, tl } from './ui/kit';
 import { MapPanel } from './ui/panels/MapPanel';
+import { RivalsPanel } from './ui/panels/RivalsPanel';
+import { Tutorial } from './ui/Tutorial';
 import { Icon, type IconName } from './ui/icons';
 
 const GameCanvas = lazy(() => import('./scene/GameCanvas'));
@@ -25,6 +27,7 @@ const PANELS: Record<PanelId, { title: string; icon: IconName; render: () => Rea
   gelistirme: { title: 'Geliştirmeler', icon: 'build', render: () => <UpgradesPanel /> },
   tedarik: { title: 'Tedarikçiler', icon: 'tanker', render: () => <SuppliersPanel /> },
   harita: { title: 'Harita & Bölgeler', icon: 'map', render: () => <MapPanel /> },
+  rekabet: { title: 'Rekabet', icon: 'podium', render: () => <RivalsPanel /> },
   gorevler: { title: 'Görevler', icon: 'trophy', render: () => <QuestsPanel /> },
   istatistik: { title: 'İstatistikler', icon: 'chart', render: () => <StatsPanel /> },
   ayarlar: { title: 'Ayarlar', icon: 'gear', render: () => <SettingsPanel /> },
@@ -52,6 +55,7 @@ function PanelHost() {
   };
   return (
     <aside
+      data-tour="panel"
       className={`glass pointer-events-auto absolute inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-20 flex flex-col rounded-t-2xl border-t border-slate-600/70 shadow-[0_-8px_30px_rgba(0,0,0,0.45)] transition-[height] duration-200 sm:top-[3.6rem] sm:h-auto sm:rounded-none lg:bottom-24 lg:left-auto lg:right-3 lg:top-[4.3rem] lg:w-[30rem] lg:rounded-2xl lg:border ${
         expanded ? 'h-[calc(100dvh-3.6rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)-0.5rem)]' : 'h-[58dvh]'
       }`}
@@ -197,6 +201,7 @@ export default function App() {
         <BottomNav />
         <ReportModal />
         <GameOver />
+        <Tutorial />
       </div>
       {active === false && <TabBlocked onTakeOver={() => takeOver(lockHandlers, setActive)} />}
     </div>

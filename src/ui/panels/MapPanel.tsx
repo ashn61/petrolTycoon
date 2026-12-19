@@ -3,6 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGame } from '../../game/store';
 import { CELL, FILLER_CELLS, REGIONS, type RegionConfig } from '../../game/config/regions';
 import { regionAvailability } from '../../game/systems/stations';
+import { buyoutAvailability } from '../../game/systems/rivals';
+import { STRATEGY, rivalOf } from '../../game/config/rivals';
 import { pumpCount, tankCapacity, levelOf } from '../../game/derived';
 import { FUEL_TYPES } from '../../game/types';
 import { Button, Card, num, tl } from '../kit';
@@ -10,6 +12,9 @@ import { Icon } from '../icons';
 import { LAKE, coastZ, roads } from '../../game/world/geo';
 
 const THEME_COLOR: Record<string, string> = {
+  coast: '#7dd3fc',
+  forest: '#4ade80',
+  lake: '#60a5fa',
   village: '#a3a14a',
   suburban: '#38bdf8',
   city: '#f59e0b',
@@ -27,6 +32,7 @@ const ROAD_PATHS = roads().map((r) => ({
 function RouteMap({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
   const owned = useGame(useShallow((s) => s.company.stations.map((x) => x.regionId)));
   const active = useGame((s) => s.game.regionId);
+  const rivalMap = useGame(useShallow((s) => Object.fromEntries(s.company.rivals.filter((r) => !r.out).flatMap((r) => r.regions.map((g) => [g, `${r.color}|${r.short}`])))));
   const S = 100; // svg units per cell
   const px = (x: number) => 150 + (x / CELL) * S;
   const pz = (z: number) => 150 + (z / CELL) * S;
@@ -34,6 +40,7 @@ function RouteMap({ selected, onSelect }: { selected: string; onSelect: (id: str
     <svg viewBox="0 0 300 300" className="mx-auto w-full max-w-xs rounded-xl bg-[#3f6b3a]">
       {/* sea along the north */}
       <path d={`M0 0 L300 0 ${Array.from({ length: 31 }, (_, i) => `L${300 - i * 10} ${pz(coastZ(((300 - i * 10 - 150) / S) * CELL))}`).join(' ')} Z`} fill="#2b7bb9" />
+      <ellipse cx={150 + (LAKE.x / CELL) * 100} cy={150 + (LAKE.z / CELL) * 100} rx={(LAKE.r / CELL) * 100} ry={(LAKE.r / CELL) * 100} fill="#2b7bb9" />
       {FILLER_CELLS.map((c) => (
         <g key={`${c.x},${c.z}`}>
           {c.theme === 'lake' ? (
@@ -58,9 +65,10 @@ function RouteMap({ selected, onSelect }: { selected: string; onSelect: (id: str
         const y = pz(r.originZ);
         const own = owned.includes(r.id);
         const sel = selected === r.id;
+        const [rivalColor, rivalName] = rivalMap[r.id]?.split('|') ?? [];
         return (
           <g key={r.id} onClick={() => onSelect(r.id)} style={{ cursor: 'pointer' }}>
-            <rect x={x - 38} y={y - 36} width={76} height={60} rx={9} fill={sel ? '#f59e0b' : '#0f172ae6'} stroke={THEME_COLOR[r.theme]} strokeWidth={own ? 3 : 1.5} strokeDasharray={own ? '' : '4 3'} />
+            <rect x={x - 38} y={y - 36} width={76} height={60} rx={9} fill={sel ? '#f59e0b' : rivalColor ? `${rivalColor}55` : '#0f172ae6'} stroke={rivalColor ?? THEME_COLOR[r.theme]} strokeWidth={own || rivalColor ? 3 : 1.5} strokeDasharray={own || rivalColor ? '' : '4 3'} />
             <text x={x} y={y - 15} textAnchor="middle" fontSize="16">{r.icon}</text>
             <text x={x} y={y + 1} textAnchor="middle" fontSize="10" fontWeight="800" fill={sel ? '#0f172a' : '#f1f5f9'}>{r.short}</text>
             {own ? (
@@ -69,8 +77,8 @@ function RouteMap({ selected, onSelect }: { selected: string; onSelect: (id: str
                 <text x={x + 30} y={y - 26.5} textAnchor="middle" fontSize="10">⛽</text>
               </g>
             ) : null}
-            <text x={x} y={y + 15} textAnchor="middle" fontSize="8.5" fontWeight="600" fill={sel ? '#1f2937' : own ? '#4ade80' : '#cbd5e1'}>
-              {own ? 'Sahipsin' : `${(r.cost / 1000).toFixed(0)}B ₺ · Sv.${r.level}`}
+            <text x={x} y={y + 15} textAnchor="middle" fontSize="8.5" fontWeight="600" fill={sel ? '#1f2937' : own ? '#4ade80' : rivalColor ? '#fecaca' : '#cbd5e1'}>
+              {own ? 'Sahipsin' : rivalName ? `Rakip: ${rivalName}` : `${(r.cost / 1000).toFixed(0)}B ₺ · Sv.${r.level}`}
             </text>
           </g>
         );
@@ -162,11 +170,59 @@ function BuyCard({ region }: { region: RegionConfig }) {
   );
 }
 
+function BuyoutCard({ region }: { region: RegionConfig }) {
+  const rival = useGame((s) => rivalOf(s.company, region.id));
+  const av = useGame(useShallow((s) => buyoutAvailability(s.company, region.id)));
+  const company = useGame((s) => s.company.companyName);
+  const acquire = useGame((s) => s.acquireRival);
+  const [confirm, setConfirm] = useState(false);
+  const [name, setName] = useState('');
+  if (!rival) return null;
+  const st = STRATEGY[rival.strategy];
+  const last = rival.regions.length === 1;
+  return (
+    <Card
+      title={<span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: rival.color }} />{region.icon} {region.name}</span>}
+      right={<span className="text-sm font-bold text-rose-300">{av.price != null ? tl(av.price) : ''}</span>}
+    >
+      <div className="text-xs text-slate-300">
+        Bu bölgede <b style={{ color: rival.color }}>{rival.name}</b> istasyonu çalışıyor ({st.label} strateji). Aynı yol üzerindeki komşu istasyonlarının müşterilerini paylaşıyor.
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {region.traits.map((t) => (
+          <span key={t} className="rounded-full bg-slate-900/70 px-2 py-0.5 text-[10px] text-sky-300">{t}</span>
+        ))}
+      </div>
+      <div className="mt-2 text-[11px] text-slate-400">
+        Satın alma teklifi: arsa değerinin {last ? '2 katı (rakibin son istasyonu — piyasadan çekilir)' : '~1,5 katı'}. İstasyon çalışır halde, tanklar dolu ve müşteri itibarıyla birlikte devralınır.
+      </div>
+      {confirm ? (
+        <div className="mt-2 space-y-2">
+          <input
+            value={name}
+            maxLength={32}
+            placeholder={`${company} ${region.short}`}
+            onChange={(e) => setName(e.target.value)}
+            className="h-9 w-full rounded-lg border border-slate-600 bg-slate-900 px-2 text-sm outline-none focus:border-amber-500"
+          />
+          <div className="flex gap-2">
+            <Button variant="success" onClick={() => { if (acquire(region.id, name)) setConfirm(false); }}>Teklifi gönder ve devral</Button>
+            <Button variant="ghost" onClick={() => setConfirm(false)}>Vazgeç</Button>
+          </div>
+        </div>
+      ) : (
+        <Button className="mt-2" disabled={!av.ok} onClick={() => setConfirm(true)}>{av.ok ? 'Satın alma teklifi ver' : av.reason}</Button>
+      )}
+    </Card>
+  );
+}
+
 export function MapPanel() {
   const activeRegion = useGame((s) => s.game.regionId);
   const ownedIds = useGame(useShallow((s) => s.company.stations.map((x) => x.regionId)));
   const [sel, setSel] = useState<string>(activeRegion);
   const region = REGIONS.find((r) => r.id === sel) ?? REGIONS[2];
+  const rivalHere = useGame((s) => !!rivalOf(s.company, region.id));
   const total = useGame(useShallow((s) => ({
     rev: s.company.stations.reduce((a, x) => a + x.dayRevenue, 0),
     cust: s.company.stations.reduce((a, x) => a + x.dayCustomers, 0),
@@ -180,7 +236,7 @@ export function MapPanel() {
           <div className="rounded-md bg-slate-900/60 p-2">Toplam müşteri: <b className="tabular-nums">{num(total.cust)}</b></div>
         </div>
       </Card>
-      {ownedIds.includes(region.id) ? <OwnedCard region={region} /> : <BuyCard region={region} />}
+      {ownedIds.includes(region.id) ? <OwnedCard region={region} /> : rivalHere ? <BuyoutCard region={region} /> : <BuyCard region={region} />}
       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">İstasyonların</div>
       {REGIONS.filter((r) => ownedIds.includes(r.id) && r.id !== region.id).map((r) => (
         <OwnedCard key={r.id} region={r} />

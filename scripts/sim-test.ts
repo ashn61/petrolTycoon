@@ -1,6 +1,7 @@
 // Headless simulation test: runs the real world + economy for N game days without rendering.
 // Usage: npm test  (or: npx tsx scripts/sim-test.ts 5)
 
+import { standings } from '../src/game/systems/rivals';
 import { createInitialCompany } from '../src/game/initialState';
 import { applyTo, view } from '../src/game/lens';
 import { buyStation } from '../src/game/systems/stations';
@@ -95,6 +96,9 @@ while (company.time < end) {
 
 const vehicles = [...worlds.values()].reduce((a, w) => a + w.vehicles.length, 0);
 for (const st of company.stations) console.log(`  ${st.stationName} (${st.regionId}): bugün ${st.dayCustomers} müşteri`);
+console.log('\nRekabet tablosu:');
+for (const r of standings(company)) console.log(`  ${r.player ? '★' : ' '} ${r.name}: ${r.stations} istasyon, dün ciro ${Math.round(r.dayRevenue).toLocaleString('tr-TR')} ₺, değer ${Math.round(r.value).toLocaleString('tr-TR')} ₺, pay %${Math.round(r.share * 100)}`);
+for (const n of company.rivalNews.slice(-8)) console.log(`  [Gün ${n.day}] ${n.text}`);
 console.log(`\nAraç sayısı: ${vehicles}, en uzun takılma: ${stuckMax.toFixed(1)} oyun dk, görev indeksi: ${state.quests.index}, seviye XP: ${state.xp}`);
 if (stuckMax >= 120) {
   for (const [id, w] of worlds) {

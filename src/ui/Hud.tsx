@@ -16,6 +16,7 @@ export const NAV: { id: PanelId; label: string; short: string; icon: IconName; k
   { id: 'gelistirme', label: 'Geliştirmeler', short: 'Yatırım', icon: 'build', key: '5' },
   { id: 'tedarik', label: 'Tedarikçiler', short: 'Tedarik', icon: 'tanker', key: '6' },
   { id: 'harita', label: 'Harita', short: 'Harita', icon: 'map', key: '7' },
+  { id: 'rekabet', label: 'Rekabet', short: 'Rakip', icon: 'podium', key: '0' },
   { id: 'gorevler', label: 'Görevler', short: 'Görev', icon: 'trophy', key: '8' },
   { id: 'istatistik', label: 'İstatistikler', short: 'Rapor', icon: 'chart', key: '9' },
 ];
@@ -76,10 +77,13 @@ export function TopBar() {
       speed: s.company.speed,
       sat: s.game.satisfaction,
       name: s.game.stationName,
+      rank: s.company.standing?.rank ?? 1,
+      total: s.company.standing?.total ?? 1,
     })),
   );
   const setSpeed = useGame((s) => s.setSpeed);
   const openPanel = useGame((s) => s.openPanel);
+  const startTour = useGame((s) => s.startTour);
   const level = levelOf(d.xp);
   const cur = xpForLevel(level);
   const next = xpForLevel(level + 1);
@@ -96,7 +100,7 @@ export function TopBar() {
           </button>
           <div className="min-w-0 flex-1">
             <StationSwitch compact />
-            <button type="button" onClick={() => openPanel('finans')} className={`block truncate text-[15px] font-extrabold leading-tight tabular-nums ${d.money < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+            <button type="button" data-tour="money" onClick={() => openPanel('finans')} className={`block truncate text-[15px] font-extrabold leading-tight tabular-nums ${d.money < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
               {tl(d.money)}
             </button>
           </div>
@@ -111,11 +115,12 @@ export function TopBar() {
             <Icon name="gear" className="h-5 w-5" />
           </button>
         </div>
-        <div className="grid grid-cols-5 gap-1 px-1.5 pb-1.5 pt-1">
+        <div className="grid grid-cols-6 gap-1 px-1.5 pb-1.5 pt-1">
           <Chip icon="income" label="Gelir" value={short(d.income)} tone="text-sky-300" onClick={() => openPanel('finans')} />
           <Chip icon="expense" label="Gider" value={short(d.expense)} tone="text-rose-300" onClick={() => openPanel('finans')} />
           <Chip icon="car" label="Müşteri" value={num(d.customers)} onClick={() => openPanel('istatistik')} />
           <Chip icon="smile" label="Memnun." value={`%${Math.round(d.sat)}`} tone={satTone} onClick={() => openPanel('istatistik')} />
+          <Chip tour="rank" icon="podium" label="Sıra" value={`${d.rank}/${d.total}`} tone={d.rank === 1 ? 'text-amber-300' : 'text-slate-100'} onClick={() => openPanel('rekabet')} />
           <Chip icon="star" label={`Sv. ${level}`} value={<Bar value={(d.xp - cur) / (next - cur)} color="bg-amber-500" className="mt-1.5" />} tone="text-amber-400" onClick={() => openPanel('gorevler')} />
         </div>
       </div>
@@ -128,11 +133,12 @@ export function TopBar() {
           <StationSwitch />
         </div>
         <div className="h-8 w-px shrink-0 bg-slate-700/70" />
-        <HudItem label="Kasa" value={tl(d.money)} tone={d.money < 0 ? 'text-rose-400' : 'text-emerald-400'} onClick={() => openPanel('finans')} />
+        <HudItem tour="money" label="Kasa" value={tl(d.money)} tone={d.money < 0 ? 'text-rose-400' : 'text-emerald-400'} onClick={() => openPanel('finans')} />
         <HudItem label="Günlük gelir" value={tl(d.income)} tone="text-sky-300" onClick={() => openPanel('finans')} />
         <HudItem label="Günlük gider" value={tl(d.expense)} tone="text-rose-300" onClick={() => openPanel('finans')} />
         <HudItem label="Müşteri" value={num(d.customers)} onClick={() => openPanel('istatistik')} />
         <HudItem label="Memnuniyet" value={`%${Math.round(d.sat)}`} tone={satTone} onClick={() => openPanel('istatistik')} />
+        <HudItem tour="rank" label="Sıralama" value={`${d.rank}. / ${d.total}`} tone={d.rank === 1 ? 'text-amber-300' : 'text-slate-100'} onClick={() => openPanel('rekabet')} />
         <button type="button" onClick={() => openPanel('gorevler')} className="shrink-0 rounded-lg px-2 py-1 text-left hover:bg-slate-700/50">
           <div className="text-[10px] uppercase tracking-wide text-slate-400">Seviye</div>
           <div className="flex items-center gap-2">
@@ -150,6 +156,9 @@ export function TopBar() {
             </div>
           </div>
           <SpeedButtons speed={d.speed} setSpeed={setSpeed} />
+          <button type="button" onClick={startTour} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-700" aria-label="Rehber" title="Oyun rehberi">
+            <Icon name="help" className="h-5 w-5" />
+          </button>
           <button type="button" onClick={() => openPanel('ayarlar')} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-700" aria-label="Ayarlar">
             <Icon name="gear" className="h-5 w-5" />
           </button>
@@ -172,9 +181,9 @@ function WeatherIcon({ weather, night, title }: { weather: string; night: boolea
   return <Icon name={name} className="h-4 w-4 shrink-0" title={title} />;
 }
 
-function Chip({ icon, label, value, tone = 'text-slate-100', onClick }: { icon: IconName; label: string; value: ReactNode; tone?: string; onClick?: () => void }) {
+function Chip({ icon, label, value, tone = 'text-slate-100', onClick, tour }: { icon: IconName; label: string; value: ReactNode; tone?: string; onClick?: () => void; tour?: string }) {
   return (
-    <button type="button" onClick={onClick} className="min-w-0 rounded-md bg-slate-900/60 px-1.5 py-1 text-left ring-1 ring-white/5 active:bg-slate-700">
+    <button type="button" data-tour={tour} onClick={onClick} className="min-w-0 rounded-md bg-slate-900/60 px-1.5 py-1 text-left ring-1 ring-white/5 active:bg-slate-700">
       <div className={`flex items-center gap-1 truncate text-[9px] uppercase tracking-wide ${label.startsWith('Sv.') ? 'font-bold text-amber-400' : 'text-slate-400'}`}>
         <Icon name={icon} className="h-3 w-3 shrink-0" />
         <span className="truncate">{label}</span>
@@ -187,7 +196,7 @@ function Chip({ icon, label, value, tone = 'text-slate-100', onClick }: { icon: 
 function SpeedButtons({ speed, setSpeed, compact }: { speed: number; setSpeed: (s: number) => void; compact?: boolean }) {
   // phones: pause + 1x/2x/4x/8x still fit (5 x 30px)
   return (
-    <div className="flex shrink-0 rounded-lg bg-slate-900/70 p-0.5">
+    <div data-tour="speed" className="flex shrink-0 rounded-lg bg-slate-900/70 p-0.5">
       {SPEEDS.map((sp) => (
         <button
           key={sp}
@@ -203,9 +212,9 @@ function SpeedButtons({ speed, setSpeed, compact }: { speed: number; setSpeed: (
   );
 }
 
-function HudItem({ label, value, tone = 'text-slate-100', onClick }: { label: string; value: string; tone?: string; onClick?: () => void }) {
+function HudItem({ label, value, tone = 'text-slate-100', onClick, tour }: { label: string; value: string; tone?: string; onClick?: () => void; tour?: string }) {
   return (
-    <button type="button" onClick={onClick} className="shrink-0 rounded-lg px-2 py-1 text-left hover:bg-slate-700/50">
+    <button type="button" data-tour={tour} onClick={onClick} className="shrink-0 rounded-lg px-2 py-1 text-left hover:bg-slate-700/50">
       <div className="text-[10px] uppercase tracking-wide text-slate-400">{label}</div>
       <div className={`text-sm font-bold tabular-nums ${tone}`}>{value}</div>
     </button>
@@ -217,17 +226,18 @@ export function BottomNav() {
   const toggle = useGame((s) => s.togglePanel);
   return (
     <nav className="glass safe-bottom pointer-events-auto absolute inset-x-0 bottom-0 z-30 border-t border-slate-700/60 lg:inset-x-auto lg:bottom-3 lg:left-1/2 lg:-translate-x-1/2 lg:rounded-2xl lg:border">
-      <div className="grid grid-cols-9 gap-0.5 px-1 py-1 lg:flex lg:gap-1 lg:px-2">
+      <div className="grid grid-cols-10 gap-0.5 px-1 py-1 lg:flex lg:gap-1 lg:px-2">
         {NAV.map((n) => (
           <button
             key={n.id}
             type="button"
+            data-tour={`nav-${n.id}`}
             onClick={() => toggle(n.id)}
             title={`${n.label} (${n.key})`}
-            className={`group relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1.5 transition lg:min-w-[4.6rem] lg:px-2 ${panel === n.id ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-[0_2px_10px_rgba(245,158,11,0.35)]' : 'text-slate-300 hover:bg-slate-700/60'}`}
+            className={`group relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0 py-1.5 transition lg:min-w-[4.6rem] lg:px-2 ${panel === n.id ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-[0_2px_10px_rgba(245,158,11,0.35)]' : 'text-slate-300 hover:bg-slate-700/60'}`}
           >
             <Icon name={n.icon} className="h-6 w-6 transition group-active:scale-90" />
-            <span className="w-full truncate text-center text-[9.5px] font-semibold sm:hidden">{n.short}</span>
+            <span className="w-full truncate text-center text-[9px] font-semibold sm:hidden">{n.short}</span>
             <span className="hidden w-full truncate text-center text-[11px] font-semibold sm:block">{n.label}</span>
           </button>
         ))}
@@ -253,6 +263,7 @@ export function QuestTracker() {
       {!panel && (
         <button
           type="button"
+          data-tour="quest"
           onClick={() => open('gorevler')}
           className="pointer-events-auto absolute left-2 right-2 top-[calc(6.5rem+env(safe-area-inset-top))] z-10 flex items-center gap-2 rounded-xl border border-amber-500/40 bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-amber-950/90 py-1 pl-1 pr-2 text-left shadow-lg backdrop-blur sm:hidden"
         >
@@ -269,6 +280,7 @@ export function QuestTracker() {
       )}
       <button
         type="button"
+        data-tour="quest"
         onClick={() => open('gorevler')}
         className="pointer-events-auto absolute left-3 top-[4.6rem] z-10 hidden w-72 overflow-hidden rounded-xl border border-amber-500/40 bg-gradient-to-br from-slate-900/95 to-amber-950/85 text-left shadow-lg backdrop-blur sm:block"
       >

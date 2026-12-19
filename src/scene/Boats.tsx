@@ -416,9 +416,9 @@ export const Port = memo(function Port({ ox, oz }: { ox: number; oz: number }) {
   );
 });
 
-/** Pedal boats and a rowing boat on the lake (lake centred at local (0,-60), radius 70). */
+/** Pedal boats and a rowing boat on the lake (lake centred at local (0,140), radius 58, south of the road). */
 export const LakeBoats = memo(function LakeBoats() {
-  const routes = useMemo(() => [route(-10, -60, 30, 22, 0.02, 0, 0.06), route(15, -55, 24, 30, -0.025, 2, 0.06), route(0, -70, 40, 18, 0.012, 4, 0.05)], []);
+  const routes = useMemo(() => [route(-10, 140, 26, 20, 0.02, 0, 0.06), route(12, 145, 20, 26, -0.025, 2, 0.06), route(0, 132, 34, 15, 0.012, 4, 0.05)], []);
   return (
     <group>
       <Cruise route={routes[0]} y={-0.15}>
@@ -430,7 +430,10 @@ export const LakeBoats = memo(function LakeBoats() {
       <Cruise route={routes[2]} y={-0.15}>
         <FishingBoat color="#65a30d" />
       </Cruise>
-      <Pier x={0} z0={14} length={18} width={2.6} />
+      {/* jetty from the north shore out into the lake */}
+      <group position={[20, 0, 76]} rotation={[0, Math.PI, 0]}>
+        <Pier x={0} z0={0} length={18} width={2.6} />
+      </group>
     </group>
   );
 });

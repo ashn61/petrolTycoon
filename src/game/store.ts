@@ -10,9 +10,10 @@ import type { ActionResult } from './systems/common';
 import * as eco from './systems/economy';
 import * as staff from './systems/staff';
 import { buyStation, switchStation } from './systems/stations';
+import { acquireRival } from './systems/rivals';
 import { resetWorlds } from './world/world';
 
-export type PanelId = 'istasyon' | 'finans' | 'personel' | 'market' | 'gelistirme' | 'tedarik' | 'gorevler' | 'istatistik' | 'harita' | 'ayarlar';
+export type PanelId = 'istasyon' | 'finans' | 'personel' | 'market' | 'gelistirme' | 'tedarik' | 'gorevler' | 'istatistik' | 'harita' | 'rekabet' | 'ayarlar';
 
 export interface Toast {
   id: number;
@@ -27,6 +28,10 @@ interface UiState {
   lastSaved: number | null;
   /** increments whenever the camera should fly to the active station */
   focusTick: number;
+  /** guided tour step (null = not running) */
+  tour: number | null;
+  /** game speed before the tour paused it */
+  tourSpeed: number;
 }
 
 export interface Store {
@@ -65,6 +70,10 @@ export interface Store {
   renameCompany(name: string): void;
   setCheat(key: 'infiniteMoney' | 'unlockAll', on: boolean): void;
   buyStation(region: RegionId, name?: string): boolean;
+  acquireRival(region: RegionId, name?: string): boolean;
+  startTour(): void;
+  setTourStep(step: number): void;
+  endTour(): void;
   switchStation(stationId: string, focus?: boolean): void;
   save(): void;
   newGame(): void;
@@ -106,7 +115,7 @@ export const useGame = create<Store>((set, get) => {
 
   return {
     ...computeViews(initialCompany()),
-    ui: { panel: null, report: null, toasts: [], lastSaved: null, focusTick: 0 },
+    ui: { panel: null, report: null, toasts: [], lastSaved: null, focusTick: 0, tour: null, tourSpeed: 1 },
 
     openPanel: (p) => set((st) => ({ ui: { ...st.ui, panel: p } })),
     togglePanel: (p) => set((st) => ({ ui: { ...st.ui, panel: st.ui.panel === p ? null : p } })),
@@ -164,6 +173,30 @@ export const useGame = create<Store>((set, get) => {
       get().save();
       return true;
     },
+    acquireRival: (region, name) => {
+      const res = acquireRival(get().company, region, name);
+      if (!res.ok) {
+        get().toast(res.error, 'danger');
+        return false;
+      }
+      setCompany(res.state);
+      set((st) => ({ ui: { ...st.ui, focusTick: st.ui.focusTick + 1 } }));
+      get().save();
+      return true;
+    },
+    startTour: () => {
+      const c = get().company;
+      set((st) => ({ ui: { ...st.ui, tour: 0, tourSpeed: c.speed || 1, panel: null } }));
+      setCompany({ ...c, speed: 0 });
+    },
+    setTourStep: (step) => set((st) => ({ ui: { ...st.ui, tour: step } })),
+    endTour: () => {
+      const c = get().company;
+      const speed = get().ui.tourSpeed || 1;
+      set((st) => ({ ui: { ...st.ui, tour: null, panel: null } }));
+      setCompany({ ...c, tutorialDone: true, speed: c.gameOver ? 0 : speed });
+      get().save();
+    },
     switchStation: (id, focus = true) => {
       setCompany(switchStation(get().company, id));
       if (focus) set((st) => ({ ui: { ...st.ui, focusTick: st.ui.focusTick + 1 } }));
@@ -178,6 +211,7 @@ export const useGame = create<Store>((set, get) => {
       setCompany(createInitialCompany());
       set((st) => ({ ui: { ...st.ui, panel: null, report: null, focusTick: st.ui.focusTick + 1 } }));
       get().save();
+      setTimeout(() => get().startTour(), 600);
     },
     reloadFromSave: () => {
       const s = loadGame();

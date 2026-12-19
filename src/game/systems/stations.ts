@@ -2,16 +2,20 @@
 
 import { REGION_MAP } from '../config/regions';
 import { levelOf } from '../derived';
+import { rivalOf } from '../config/rivals';
 import { createStation } from '../initialState';
 import { applyTo, view } from '../lens';
 import type { CompanyState, RegionId } from '../types';
 import { addExpense, addXp, notify } from './common';
+import { computeStanding } from './rivals';
 
 export type CompanyResult = { ok: true; state: CompanyState } | { ok: false; error: string };
 
 export function regionAvailability(c: CompanyState, regionId: RegionId): { ok: boolean; reason?: string } {
   const r = REGION_MAP[regionId];
   if (c.stations.some((s) => s.regionId === regionId)) return { ok: false, reason: 'Sahipsin' };
+  const rival = rivalOf(c, regionId);
+  if (rival) return { ok: false, reason: `${rival.short} istasyonu var` };
   if (levelOf(c.xp) < r.level && !c.cheats?.unlockAll) return { ok: false, reason: `Seviye ${r.level} gerekli` };
   if (c.money < r.cost) return { ok: false, reason: 'Yetersiz bakiye' };
   return { ok: true };
@@ -32,7 +36,7 @@ export function buyStation(c: CompanyState, regionId: RegionId, name?: string): 
   });
   next = { ...next, activeStation: station.stationId };
   void view;
-  return { ok: true, state: next };
+  return { ok: true, state: { ...next, standing: computeStanding(next) } };
 }
 
 export function switchStation(c: CompanyState, stationId: string): CompanyState {

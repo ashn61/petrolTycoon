@@ -13,6 +13,8 @@ import { mats, signTexture } from './materials';
 import { Prop, preloadProps, useNearCamera, type PropSpec } from './Props';
 import { StationSite } from './Station';
 import { StationVehicles, StationTexts } from './Dynamic';
+import { RivalSite } from './RivalSite';
+import { rivalOf } from '../game/config/rivals';
 import { FishingHarbor, LakeBoats, Port, SeaTraffic } from './Boats';
 import { heightAt, nearestRoad } from '../game/world/geo';
 
@@ -44,10 +46,16 @@ function roadside(r: () => number, out: PropSpec[]) {
 }
 
 export function sceneryFor(theme: RegionTheme, seed: number): PropSpec[] {
+  // (themeExtras handles forest / coast / lake)
   const r = rng(seed);
   const out: PropSpec[] = [];
   roadside(r, out);
   switch (theme) {
+    case 'forest':
+    case 'coast':
+    case 'lake':
+      themeExtras(theme, r, out);
+      break;
     case 'city': {
       // the camera looks from +z: keep that side low, put the skyline behind the station
       const shops = letters('abcdefghijklmn').map((c) => `building-${c}`);
@@ -166,9 +174,9 @@ function Vineyard({ ox, oz }: { ox: number; oz: number }) {
   return <instancedMesh ref={ref} args={[vineGeo, vineMat, spots.length]} castShadow receiveShadow />;
 }
 
-function ThemeGround({ theme, ox, oz, name }: { theme: CellTheme; ox: number; oz: number; name?: string }) {
+function ThemeGround({ theme, ox, oz, vineyard }: { theme: CellTheme; ox: number; oz: number; vineyard?: boolean }) {
   const m = mats();
-  if (theme === 'village') return name === 'Bağlar' ? <Vineyard ox={ox} oz={oz} /> : <Fields ox={ox} oz={oz} seed={ox * 3 + oz} />;
+  if (theme === 'village') return vineyard ? <Vineyard ox={ox} oz={oz} /> : <Fields ox={ox} oz={oz} seed={ox * 3 + oz} />;
   if (theme === 'industrial' || theme === 'city')
     return (
       <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]} material={m.concrete}>
@@ -250,6 +258,8 @@ const RegionView = memo(function RegionView({ region }: { region: RegionConfig }
     const st = s.company.stations.find((x) => x.regionId === region.id);
     return st ? st.stationId : null;
   }));
+  const rivalId = useGame((s) => rivalOf(s.company, region.id)?.id ?? null);
+  const rival = useGame((s) => (rivalId ? s.company.rivals.find((r) => r.id === rivalId) ?? null : null));
   const near = useNearCamera(region.originX, region.originZ, 480);
   const props = useMemo(() => grounded(sceneryFor(region.theme, region.originX * 7 + region.originZ * 3 + 5000), region.originX, region.originZ), [region]);
   const world = station ? worldFor(station, region.id) : null;
@@ -260,14 +270,17 @@ const RegionView = memo(function RegionView({ region }: { region: RegionConfig }
   return (
     <group>
       <group position={[region.originX, 0, region.originZ]}>
-        <ThemeGround theme={region.theme} ox={region.originX} oz={region.originZ} />
+        <ThemeGround theme={region.theme} ox={region.originX} oz={region.originZ} vineyard={region.vineyard} />
         {region.theme === 'suburban' && <SeaTraffic ox={region.originX} oz={region.originZ} />}
+        {region.theme === 'coast' && <FishingHarbor ox={region.originX} oz={region.originZ} />}
+        {region.theme === 'lake' && <LakeBoats />}
         {region.theme === 'industrial' && <Port ox={region.originX} oz={region.originZ} />}
         <Landscape theme={region.theme} seed={region.originX * 3 + region.originZ * 11 + 17} ox={region.originX} oz={region.originZ} />
         {props.map((p, i) => (
           <Prop key={i} {...p} />
         ))}
-        {!station && <ForSaleSite region={region} />}
+        {!station && rival && <RivalSite region={region} rival={rival} />}
+        {!station && !rival && <ForSaleSite region={region} />}
       </group>
       {station && world && (
         <>
@@ -328,11 +341,12 @@ const Landscape = memo(function Landscape({ theme, seed, ox, oz }: { theme: Cell
   );
 });
 
-function fillerScenery(theme: CellTheme, seed: number): PropSpec[] {
-  const r = rng(seed);
-  const out: PropSpec[] = [];
+/** Scenery of the forest / fishing town / lake regions (the station plot stays free). */
+function themeExtras(theme: CellTheme, r: () => number, out: PropSpec[]) {
   if (theme === 'forest') {
-    trees(r, 120, -175, 175, -175, 30, out);
+    trees(r, 90, -175, 175, -175, -62, out);
+    trees(r, 14, -185, -150, -60, 40, out);
+    trees(r, 14, 170, 185, -60, 40, out);
     trees(r, 50, -175, 175, 62, 175, out);
     return out;
   }
@@ -342,8 +356,6 @@ function fillerScenery(theme: CellTheme, seed: number): PropSpec[] {
     for (let x = -150; x <= 150; x += 15) out.push({ kit: 'city-suburban', name: pick(r, houses), p: [x + r() * 4, 0, 70 + r() * 6], r: FACE_ROAD_FAR, s: 10, paint: pick(r, HOUSE_PAINTS) });
     for (let x = -145; x <= 145; x += 19) out.push({ kit: 'city-suburban', name: pick(r, houses), p: [x + r() * 6, 0, 98 + r() * 10], r: FACE_ROAD_FAR, s: 10, paint: pick(r, HOUSE_PAINTS) });
     for (let x = -150; x <= 150; x += 24) out.push({ kit: 'city-suburban', name: pick(r, houses), p: [x + r() * 6, 0, 128 + r() * 14], r: FACE_ROAD_FAR + (r() - 0.5) * 0.4, s: 10, paint: pick(r, HOUSE_PAINTS) });
-    const shops = letters('abcdefgh').map((c) => `building-${c}`);
-    for (let x = -120; x <= 120; x += 26) if (Math.abs(x) > 20) out.push({ kit: 'city-commercial', name: pick(r, shops), p: [x, 0, 24], r: FACE_ROAD_NEAR, s: 7, paint: pick(r, HOUSE_PAINTS) });
     trees(r, 30, -170, 170, 150, 180, out);
     for (let i = 0; i < 10; i++) out.push({ kit: 'city-commercial', name: 'detail-parasol-a', p: [-150 + r() * 300, 0, -62 - r() * 18], r: r() * 6.28, s: 7 });
     return out;
@@ -351,26 +363,25 @@ function fillerScenery(theme: CellTheme, seed: number): PropSpec[] {
   if (theme === 'lake') {
     for (let i = 0; i < 40; i++) {
       const a = r() * Math.PI * 2;
-      const d = 80 + r() * 30;
-      out.push({ kit: 'city-suburban', name: r() < 0.6 ? 'tree-large' : 'tree-small', p: [Math.cos(a) * d, 0, -60 + Math.sin(a) * d], r: r() * 6, s: 10 + r() * 5 });
+      const d = 68 + r() * 26;
+      const z = 140 + Math.sin(a) * d;
+      if (z > 64) out.push({ kit: 'city-suburban', name: r() < 0.6 ? 'tree-large' : 'tree-small', p: [Math.cos(a) * d * 1.1, 0, z], r: r() * 6, s: 10 + r() * 5 });
     }
-    for (let i = 0; i < 6; i++) out.push({ kit: 'city-commercial', name: 'detail-parasol-a', p: [-60 + r() * 120, 0, 25 + r() * 6], r: r() * 6, s: 7 });
-    trees(r, 30, -170, 170, 62, 170, out);
+    for (let i = 0; i < 6; i++) out.push({ kit: 'city-commercial', name: 'detail-parasol-a', p: [-55 + r() * 110, 0, 70 + r() * 6], r: r() * 6, s: 7 });
+    trees(r, 16, -170, 170, -175, -62, out);
     return out;
   }
-  out.push(...sceneryFor(theme, seed));
-  trees(r, 30, -120, 120, -40, 30, out); // the plot itself becomes woodland
   return out;
 }
 
 /** Empty grid cell: fishing town, forest, vineyards, lake. */
 const FillerCell = memo(function FillerCell({ x, z, theme, name }: { x: number; z: number; theme: CellTheme; name: string }) {
   const near = useNearCamera(x, z, 480);
-  const props = useMemo(() => grounded(fillerScenery(theme, x * 7 + z * 3 + 9000), x, z), [theme, x, z]);
+  const props = useMemo(() => grounded(sceneryFor(theme, x * 7 + z * 3 + 9000), x, z), [theme, x, z]);
   if (!near) return null;
   return (
     <group position={[x, 0, z]}>
-      <ThemeGround theme={theme} ox={x} oz={z} name={name} />
+      <ThemeGround theme={theme} ox={x} oz={z} vineyard={name === 'Bağlar'} />
       <Landscape theme={theme} seed={x * 3 + z * 11 + 4242} ox={x} oz={z} />
       {theme === 'lake' && <LakeBoats />}
       {theme === 'coast' && <FishingHarbor ox={x} oz={z} />}

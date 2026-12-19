@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 export type IconName =
   | 'pump' | 'wallet' | 'staff' | 'store' | 'build' | 'tanker' | 'trophy' | 'chart' | 'map' | 'gear'
   | 'cash' | 'income' | 'expense' | 'car' | 'smile' | 'star' | 'sun' | 'cloud' | 'rain' | 'fog' | 'moon'
-  | 'pause' | 'play' | 'flag' | 'clock';
+  | 'pause' | 'play' | 'flag' | 'clock' | 'podium' | 'help';
 
 const A = '#f59e0b'; // amber accent
 const T = '#14b8a6'; // teal accent
@@ -186,6 +186,22 @@ const P: Record<IconName, ReactNode> = {
     <>
       <path d="M5 21V4" />
       <path d="M5 4.5h12l-2.5 4 2.5 4H5" fill={A} stroke={A} />
+    </>
+  ),
+  podium: (
+    <>
+      <rect x="9" y="7" width="6" height="14" rx="1" fill={A} fillOpacity=".35" stroke={A} />
+      <rect x="2.5" y="11" width="6.5" height="10" rx="1" fill="currentColor" fillOpacity=".18" />
+      <rect x="15" y="13.5" width="6.5" height="7.5" rx="1" fill="currentColor" fillOpacity=".18" />
+      <path d="M12 2.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.6l2-.3z" fill={A} stroke="none" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity=".15" />
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6" stroke={A} />
+      <circle cx="12" cy="17" r=".6" fill={A} stroke={A} />
     </>
   ),
   clock: (

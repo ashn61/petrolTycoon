@@ -77,7 +77,8 @@ function weights(x: number, z: number): number[] {
   return w.map((v) => v / sum);
 }
 
-export const LAKE = { x: 0, z: CELL - 60, r: 70 };
+/** The lake lies south of the Göl station, between the road and the mountains. */
+export const LAKE = { x: 0, z: CELL + 140, r: 58 };
 
 /** 0 on station plots, road junctions and the lake shore, rising to 1 in open country (roads excluded). */
 function plotOpenness(x: number, z: number): number {
@@ -206,7 +207,7 @@ const JUNCTIONS: [number, number][] = [
   ...AVENUES.flatMap((x) => ROW_ROADS.map((z) => [x, z] as [number, number])),
   [-470, ROW_ROADS[0]],
   [-470, ROW_ROADS[1]],
-  [40, ROW_ROADS[2]],
+  [130, ROW_ROADS[2]],
   [-300, ROW_ROADS[2]],
   [470, ROW_ROADS[1]],
 ];
@@ -286,7 +287,7 @@ function buildRoads(): Road[] {
   // country lanes over the hills
   const lanes: [string, [number, number][]][] = [
     ['forest', [[-470, ROW_ROADS[0]], [-470, -290], [-445, -215], [-505, -140], [-455, -70], [-490, 5], [-470, ROW_ROADS[1]]]],
-    ['mountain', [[40, ROW_ROADS[2]], [40, 470], [85, 520], [15, 575], [80, 640], [-5, 700], [70, 770], [10, 850], [60, 950]]],
+    ['mountain', [[130, ROW_ROADS[2]], [132, 470], [168, 520], [118, 575], [178, 640], [100, 700], [160, 770], [90, 850], [140, 950]]],
     ['koy', [[-300, ROW_ROADS[2]], [-295, 480], [-345, 545], [-280, 610], [-355, 690], [-300, 780], [-360, 900]]],
     ['vineyard', [[470, ROW_ROADS[1]], [500, 10], [560, -30], [640, -10], [720, -70], [800, -40], [900, -110]]],
   ];

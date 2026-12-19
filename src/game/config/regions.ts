@@ -2,7 +2,7 @@
 
 import type { RegionId, VehicleKind } from '../types';
 
-export type RegionTheme = 'village' | 'suburban' | 'city' | 'industrial' | 'highway';
+export type RegionTheme = 'village' | 'suburban' | 'city' | 'industrial' | 'highway' | 'coast' | 'forest' | 'lake';
 
 export interface RegionConfig {
   id: RegionId;
@@ -28,6 +28,8 @@ export interface RegionConfig {
   shopping: number;
   description: string;
   traits: string[];
+  /** village variant planted with vineyards */
+  vineyard?: boolean;
 }
 
 /** Regions sit on a 3x3 grid of land cells joined by a road network. */
@@ -71,6 +73,34 @@ export const REGIONS: RegionConfig[] = [
   },
 ];
 
+// the former empty cells, now station sites too (expansion)
+REGIONS.push(
+  {
+    id: 'orman', name: 'Çam Ormanı Yolu', short: 'Orman', icon: '🌲', theme: 'forest', originX: -380, originZ: 0, vehicles: { car: 35, suv: 20, pickup: 16, truck: 14, van: 8, moto: 5, bus: 2 }, cost: 240_000, level: 2,
+    traffic: 0.55, heavy: 1.4, competitor: 0.97, shopping: 0.75,
+    description: 'Ormanın içinden geçen sakin yol. Kereste kamyonları ve hafta sonu doğaseverler.',
+    traits: ['En ucuz arsa', 'Kereste kamyonu', 'Düşük trafik'],
+  },
+  {
+    id: 'kasaba', name: 'Balıkçı Kasabası', short: 'Kasaba', icon: '⚓', theme: 'coast', originX: 0, originZ: -380, vehicles: { car: 45, suv: 15, van: 14, pickup: 12, moto: 10, truck: 4, bus: 4 }, cost: 420_000, level: 3,
+    traffic: 0.85, heavy: 0.6, competitor: 1.02, shopping: 1.15,
+    description: 'Limanlı küçük sahil kasabası. Balıkçılar, turistler ve kasaba halkı.',
+    traits: ['Turist', 'İyi market satışı', 'Orta trafik'],
+  },
+  {
+    id: 'baglar', name: 'Bağlar', short: 'Bağlar', icon: '🍇', theme: 'village', vineyard: true, originX: 380, originZ: 0, vehicles: { car: 35, pickup: 18, tractor: 12, van: 14, suv: 12, truck: 6, moto: 3 }, cost: 330_000, level: 4,
+    traffic: 0.75, heavy: 1.1, competitor: 1.0, shopping: 0.95,
+    description: 'Bağ evleri ve şarapçılar arasında, şehre yakın kırsal yol.',
+    traits: ['Traktör & pikap', 'Şehre yakın', 'Orta trafik'],
+  },
+  {
+    id: 'gol', name: 'Göl Kenarı', short: 'Göl', icon: '🛶', theme: 'lake', originX: 0, originZ: 380, vehicles: { car: 50, suv: 26, van: 8, pickup: 6, moto: 6, bus: 4 }, cost: 480_000, level: 5,
+    traffic: 0.8, heavy: 0.5, competitor: 1.05, shopping: 1.3,
+    description: 'Göl kıyısında piknikçilerin ve hafta sonu tatilcilerinin yolu. Market satışı yüksek.',
+    traits: ['Yüksek market satışı', 'Rakip pahalı', 'Tatilci'],
+  },
+);
+
 export const REGION_MAP: Record<RegionId, RegionConfig> = Object.fromEntries(REGIONS.map((r) => [r.id, r])) as Record<RegionId, RegionConfig>;
 export const MAP_MIN_X = -CELL - CELL_EDGE;
 export const MAP_MAX_X = CELL + CELL_EDGE;
@@ -79,11 +109,6 @@ export const MAP_MAX_Z = CELL + CELL_EDGE;
 
 /** Grid cells that hold no buyable region: countryside filler. */
 /** Themes of empty grid cells (no station plot). */
-export type CellTheme = RegionTheme | 'forest' | 'lake' | 'coast';
-/** Empty grid cells, laid out so the map reads as one landscape (sea in the north). */
-export const FILLER_CELLS: { x: number; z: number; theme: CellTheme; name: string }[] = [
-  { x: 0, z: -CELL, theme: 'coast', name: 'Balıkçı Kasabası' },
-  { x: -CELL, z: 0, theme: 'forest', name: 'Çam Ormanı' },
-  { x: CELL, z: 0, theme: 'village', name: 'Bağlar' },
-  { x: 0, z: CELL, theme: 'lake', name: 'Göl' },
-];
+export type CellTheme = RegionTheme;
+/** Empty grid cells (all cells are station sites now; kept for future map growth). */
+export const FILLER_CELLS: { x: number; z: number; theme: CellTheme; name: string }[] = [];

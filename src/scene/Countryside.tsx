@@ -4,8 +4,8 @@
 
 import * as THREE from 'three';
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { FILLER_CELLS, REGIONS, type CellTheme } from '../game/config/regions';
-import { LAKE, coastZ, heightAt, openness, roads, treeDensity } from '../game/world/geo';
+import type { CellTheme } from '../game/config/regions';
+import { CELLS, COASTAL, LAKE, LAYOUT, MAP_MAX_X, MAP_MAX_Z, MAP_MIN_X, MAP_MIN_Z, coastZ, heightAt, openness, roads, treeDensity } from '../game/world/geo';
 import { Prop, useNearCamera, type PropSpec } from './Props';
 
 // ---------------------------------------------------------------- deterministic helpers
@@ -15,7 +15,6 @@ function rng(seed: number) {
 }
 const pick = <T,>(r: () => number, a: T[]) => a[Math.floor(r() * a.length) % a.length];
 
-const CELLS = [...REGIONS.map((r) => ({ x: r.originX, z: r.originZ, theme: r.theme as CellTheme, filler: false })), ...FILLER_CELLS.map((c) => ({ ...c, filler: true }))];
 function cellAt(x: number, z: number) {
   let best = CELLS[0];
   let bd = Infinity;
@@ -67,9 +66,9 @@ interface Parcel {
 const PARCEL = 48;
 function makeParcels(): Parcel[] {
   const out: Parcel[] = [];
-  const r = rng(424242);
-  for (let x = -760; x <= 760; x += PARCEL)
-    for (let z = -470; z <= 760; z += PARCEL) {
+  const r = rng(424242 + LAYOUT.id);
+  for (let x = MAP_MIN_X - 150; x <= MAP_MAX_X + 150; x += PARCEL)
+    for (let z = COASTAL ? MAP_MIN_Z : MAP_MIN_Z - 150; z <= MAP_MAX_Z + 150; z += PARCEL) {
       const px = x + (r() - 0.5) * 6;
       const pz = z + (r() - 0.5) * 6;
       const roll = r();
@@ -279,9 +278,9 @@ export const Countryside = memo(function Countryside() {
     }
 
     // scattered bushes over all open land
-    const r = rng(99);
-    for (let x = -780; x < 780; x += 11)
-      for (let z = -480; z < 780; z += 11) {
+    const r = rng(99 + LAYOUT.id);
+    for (let x = MAP_MIN_X - 170; x < MAP_MAX_X + 170; x += 11)
+      for (let z = COASTAL ? MAP_MIN_Z : MAP_MIN_Z - 170; z < MAP_MAX_Z + 170; z += 11) {
         const px = x + r() * 9;
         const pz = z + r() * 9;
         const o = openness(px, pz);

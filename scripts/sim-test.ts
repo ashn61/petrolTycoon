@@ -2,6 +2,10 @@
 // Usage: npm test  (or: npx tsx scripts/sim-test.ts 5)
 
 import { standings } from '../src/game/systems/rivals';
+import { DEFAULT_DISTRICT, DISTRICTS, defaultOwners, districtLabel, districtLayout, slotId } from '../src/game/world/turkey';
+import { districtRegions, regionOf } from '../src/game/config/regions';
+import { ownersOf } from '../src/game/config/rivals';
+import { startPlot } from '../src/game/initialState';
 import { createInitialCompany } from '../src/game/initialState';
 import { applyTo, view } from '../src/game/lens';
 import { buyStation } from '../src/game/systems/stations';
@@ -14,13 +18,38 @@ import { MARKET_ITEM_IDS } from '../src/game/config/balance';
 import type { CompanyState, GameState } from '../src/game/types';
 
 const DAYS = Number(process.argv[2] ?? 4);
-let company: CompanyState = createInitialCompany('Test');
-// second station in the industrial zone (money injected so the purchase succeeds)
+// usage: sim-test.ts [days] [district name] - default: Çankaya (Ankara), every plot taken
+const wanted = process.argv[3] ?? 'Çankaya';
+const home = DISTRICTS.find((d) => d.name === wanted)?.id ?? DEFAULT_DISTRICT;
+
+// every district must produce a valid world and a start station
+let worldFailures = 0;
+for (const d of DISTRICTS) {
+  const L = districtLayout(d.id);
+  const regs = districtRegions(d.id);
+  const start = startPlot(d.id);
+  const ok = L.cells.length === 20 && regs.every((r) => r.cost > 0 && Number.isFinite(r.traffic)) && start.index >= 0 && start.index < 20 && (!!L.lake === L.cells.some((c) => c.theme === 'lake'));
+  if (!ok) {
+    worldFailures++;
+    console.error('  ✗ geçersiz ilçe', districtLabel(d.id));
+  }
+}
+const full = DISTRICTS.filter((d) => defaultOwners(d.id).every((o) => o)).length;
+console.log(`973 ilçe kontrol edildi: ${full} ilçede boş arsa yok (başlangıç istasyonu devirle veriliyor)`);
+
+let company: CompanyState = createInitialCompany('Test', home);
+console.log(`Başlangıç: ${districtLabel(home)} — ${regionOf(company.stations[0].regionId).name}; ${company.notifications[0]?.text}`);
+const START_ID = company.activeStation;
+// second station (money injected so the purchase succeeds): a free plot here, otherwise in a small district
 company = { ...company, money: company.money + 800_000, xp: 5000 };
 {
-  const r = buyStation(company, 'koy');
+  const freeHere = districtRegions(home).find((g) => !ownersOf(company, home)[g.index] && !company.stations.some((s) => s.regionId === g.id));
+  const small = DISTRICTS.find((d) => d.pop < 20_000 && d.id !== home)!.id;
+  const target = freeHere?.id ?? slotId(small, defaultOwners(small).findIndex((o) => !o));
+  const r = buyStation(company, target);
   if (!r.ok) throw new Error(r.error);
-  company = { ...r.state, activeStation: 'st-merkez' };
+  company = { ...r.state, activeStation: START_ID };
+  console.log(`İkinci istasyon: ${districtLabel(regionOf(target).district)} — ${regionOf(target).name}`);
 }
 const IDS = company.stations.map((s) => s.stationId);
 const worlds = new Map(company.stations.map((s) => [s.stationId, new World(s.stationId, s.regionId)]));
@@ -29,7 +58,7 @@ const ctxFor = (id: string) => ({ get: () => view(company, id), apply: (fn: (s: 
 const ctxs = new Map(IDS.map((id) => [id, ctxFor(id)]));
 /** active-station view (merkez) used by the player-like actions below */
 let state: GameState = view(company);
-const act = (r: { ok: boolean; state?: GameState }, id = 'st-merkez') => {
+const act = (r: { ok: boolean; state?: GameState }, id = START_ID) => {
   if (r.ok && r.state) company = applyTo(company, id, () => r.state!);
 };
 
@@ -113,6 +142,7 @@ if (stuckMax >= 120) {
     }
   }
 }
+check(worldFailures === 0, `${worldFailures} ilçe geçersiz`);
 check(stuckMax < 120, `Araç kilitlenmesi tespit edildi (${stuckMax.toFixed(1)} dk)`);
 check(Number.isFinite(state.money), 'Para NaN/Infinity oldu');
 check(state.stats.totalCustomers > 0, 'Hiç müşteri yok');

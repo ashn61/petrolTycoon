@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { engine } from '../game/engine';
-import { REGION_MAP } from '../game/config/regions';
+import { regionOf } from '../game/config/regions';
 import { SEA_LEVEL, localCoast } from '../game/world/geo';
 
 type V3 = [number, number, number];
@@ -438,9 +438,9 @@ export const LakeBoats = memo(function LakeBoats() {
   );
 });
 
-/** Marine fuel dock (upgrade, Sahil only): pier with a fuel pump and boats refuelling. */
-export function MarineDock() {
-  const { originX: ox, originZ: oz } = REGION_MAP.sahil;
+/** Marine fuel dock (upgrade, seaside stations only): pier with a fuel pump and boats refuelling. */
+export function MarineDock({ regionId }: { regionId: string }) {
+  const { originX: ox, originZ: oz } = regionOf(regionId);
   const x = -60;
   const z = localCoast(ox, oz, x);
   return (

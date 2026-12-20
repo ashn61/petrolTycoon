@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Countryside } from './Countryside';
-import { LAKE, SEA_LEVEL, WATERLINE_D, coastZ, colorAt, heightAt, treeDensity } from '../game/world/geo';
+import { COASTAL, COASTAL_ROAD_Z, HAS_LAKE, LAKE, SEA_LEVEL, WATERLINE_D, coastZ, colorAt, heightAt, treeDensity } from '../game/world/geo';
 
 /** Neutral (grey) speckle texture: adds ground detail without tinting the vertex colours. */
 function detailTexture() {
@@ -62,22 +62,22 @@ function buildTerrain(size: number, step: number, sinkInside: number) {
   return g;
 }
 
-const INNER = 1640; // detailed area (the whole playable map plus margin)
-const OUTER = 4400; // coarse horizon ring
+const INNER = 2240; // detailed area (the whole playable map plus margin)
+const OUTER = 5600; // coarse horizon ring
 
 export const Terrain = memo(function Terrain() {
   const { inner, outer, mat } = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: detailTexture() });
     m.map!.repeat.set(INNER / 10, INNER / 10);
-    return { inner: buildTerrain(INNER, 6, 0), outer: buildTerrain(OUTER, 40, INNER / 2 - 40), mat: m };
+    return { inner: buildTerrain(INNER, 7, 0), outer: buildTerrain(OUTER, 40, INNER / 2 - 40), mat: m };
   }, []);
   const outerMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, color: '#cfcfcf' }), []);
   return (
     <group>
       <mesh geometry={inner} material={mat} receiveShadow />
       <mesh geometry={outer} material={outerMat} />
-      <Sea />
-      <Lake />
+      {COASTAL && <Sea />}
+      {HAS_LAKE && <Lake />}
       <Woods />
       <Countryside />
     </group>
@@ -115,7 +115,7 @@ function Sea() {
     foamMat.opacity = 0.45 + Math.sin(t * 0.8 + 1) * 0.15;
   });
   const seaDepth = 3000;
-  const north = -360; // well inside the land: the terrain is above sea level there
+  const north = COASTAL_ROAD_Z - 28; // well inside the land: the terrain is above sea level there
   return (
     <group>
       <mesh position={[0, SEA_LEVEL, north - seaDepth / 2]} rotation={[-Math.PI / 2, 0, 0]} material={mat} renderOrder={1}>

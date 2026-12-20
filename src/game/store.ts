@@ -32,6 +32,8 @@ interface UiState {
   tour: number | null;
   /** game speed before the tour paused it */
   tourSpeed: number;
+  /** start screen (province / district picker) opened for a new game */
+  setup: boolean;
 }
 
 export interface Store {
@@ -76,7 +78,11 @@ export interface Store {
   endTour(): void;
   switchStation(stationId: string, focus?: boolean): void;
   save(): void;
+  /** open the start screen */
   newGame(): void;
+  /** start a fresh company in a district */
+  startGame(companyName: string, district: number): void;
+  closeSetup(): void;
   importGame(code: string): boolean;
   reloadFromSave(): void;
 }
@@ -95,7 +101,8 @@ function initialCompany(): CompanyState {
     console.info('[save] Kayıt yüklendi');
     return loaded;
   }
-  return createInitialCompany();
+  // no save yet: a paused placeholder until the player picks a district on the start screen
+  return createInitialCompany(undefined, undefined, false);
 }
 
 export const useGame = create<Store>((set, get) => {
@@ -115,7 +122,7 @@ export const useGame = create<Store>((set, get) => {
 
   return {
     ...computeViews(initialCompany()),
-    ui: { panel: null, report: null, toasts: [], lastSaved: null, focusTick: 0, tour: null, tourSpeed: 1 },
+    ui: { panel: null, report: null, toasts: [], lastSaved: null, focusTick: 0, tour: null, tourSpeed: 1, setup: false },
 
     openPanel: (p) => set((st) => ({ ui: { ...st.ui, panel: p } })),
     togglePanel: (p) => set((st) => ({ ui: { ...st.ui, panel: st.ui.panel === p ? null : p } })),
@@ -137,7 +144,7 @@ export const useGame = create<Store>((set, get) => {
 
     setSpeed: (speed) => {
       const c = get().company;
-      if (!c.gameOver) setCompany({ ...c, speed });
+      if (!c.gameOver && c.setupDone) setCompany({ ...c, speed });
     },
     setFuelPrice: (f, p) => void run((s) => eco.setFuelPrice(s, f, p)),
     setMarketPrice: (id, p) => void run((s) => eco.setMarketPrice(s, id, p)),
@@ -203,15 +210,18 @@ export const useGame = create<Store>((set, get) => {
     },
 
     save: () => {
+      if (!get().company.setupDone) return; // nothing to keep before a district was picked
       if (saveGame(get().company)) set((st) => ({ ui: { ...st.ui, lastSaved: Date.now() } }));
     },
-    newGame: () => {
+    newGame: () => set((st) => ({ ui: { ...st.ui, setup: true, panel: null, report: null } })),
+    closeSetup: () => set((st) => ({ ui: { ...st.ui, setup: false } })),
+    startGame: (companyName, district) => {
+      const tutorialDone = get().company.setupDone ? get().company.tutorialDone : false;
       deleteSave();
       resetWorlds();
-      setCompany(createInitialCompany());
-      set((st) => ({ ui: { ...st.ui, panel: null, report: null, focusTick: st.ui.focusTick + 1 } }));
+      setCompany({ ...createInitialCompany(companyName.trim().slice(0, 32) || 'Yolüstü Petrol', district, true), tutorialDone });
+      set((st) => ({ ui: { ...st.ui, setup: false, panel: null, report: null, tour: null, focusTick: st.ui.focusTick + 1 } }));
       get().save();
-      setTimeout(() => get().startTour(), 600);
     },
     reloadFromSave: () => {
       const s = loadGame();

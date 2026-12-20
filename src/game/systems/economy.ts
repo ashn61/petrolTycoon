@@ -21,7 +21,7 @@ import { mods,
 import type { FuelType, GameState, MarketItemId, UpgradeId, VehicleKind } from '../types';
 import { addExpense, addIncome, addXp, notify, uid, type ActionResult } from './common';
 import { MARKET_ITEM_IDS } from '../config/balance';
-import { REGION_MAP } from '../config/regions';
+import { regionOf } from '../config/regions';
 
 // ---------------- pricing ----------------
 export function setFuelPrice(s: GameState, fuel: FuelType, price: number): ActionResult {
@@ -226,7 +226,7 @@ export function loseCustomer(s: GameState, reason: string, silent = false): Game
 export function marketVisit(s: GameState, kind: VehicleKind): { state: GameState; total: number } {
   const lvl = marketLevelInfo(s);
   const cashier = rolePower(s, 'kasiyer');
-  const conv = lvl.conversion * (cashier > 0 ? 1 : 0.55) * (0.7 + s.cleanliness / 230) * (REGION_MAP[s.regionId]?.shopping ?? 1) * mods(s).marketSales;
+  const conv = lvl.conversion * (cashier > 0 ? 1 : 0.55) * (0.7 + s.cleanliness / 230) * (regionOf(s.regionId).shopping ?? 1) * mods(s).marketSales;
   const persons = kind === 'bus' ? 4 + Math.floor(Math.random() * 8) : 1;
   const market = { ...s.market };
   let total = 0;

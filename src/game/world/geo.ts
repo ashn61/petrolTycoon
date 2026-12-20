@@ -1,19 +1,57 @@
-// World geography: coastline, terrain height and biome colours.
-// One continuous landscape — sea along the whole north edge, hills inland, mountains at the rim.
-// Roads and station plots are always flat (height 0) so gameplay geometry never changes.
+// World geography of the district being played: coastline, terrain height and biome colours.
+// One continuous landscape: the sea along the north edge (coastal districts), hills inland,
+// mountains at the rim. Roads and station plots are always flat (height 0).
+// setWorldLayout() switches the whole geography to another district.
 
-import { CELL, CELL_ROAD_Z, FILLER_CELLS, GRID_COLS, GRID_ROWS, REGIONS, type CellTheme } from '../config/regions';
+import { CELL_ROAD_Z, type CellTheme } from '../config/regions';
+import { CELL, COLS, ROWS, districtLayout, DEFAULT_DISTRICT, type DistrictLayout } from './turkey';
 
 export const SEA_LEVEL = -0.25;
 /** World z of the east-west road of each grid row. */
-export const ROW_ROADS = GRID_ROWS.map((z) => z + CELL_ROAD_Z);
-/** World x of the north-south avenues (they start at the coastal road and run south). */
-export const AVENUES = GRID_COLS.slice(0, -1).map((x) => x + CELL / 2);
+export const ROW_ROADS = ROWS.map((z) => z + CELL_ROAD_Z);
+/** World x of the north-south avenues (between the plot columns). */
+export const AVENUES = COLS.slice(0, -1).map((x) => x + CELL / 2);
 export const COASTAL_ROAD_Z = ROW_ROADS[0];
+/** Playable area (camera target limits). */
+export const MAP_MIN_X = COLS[0] - CELL / 2;
+export const MAP_MAX_X = COLS[COLS.length - 1] + CELL / 2;
+export const MAP_MIN_Z = ROWS[0] - CELL / 2;
+export const MAP_MAX_Z = ROWS[ROWS.length - 1] + CELL / 2;
+/** Where the mountains around the map begin. */
+const RIM_X = MAP_MAX_X + 90;
+const RIM_Z = MAP_MAX_Z + 70;
 
-/** z of the coastline at x (sea is north of it, i.e. smaller z). */
+/** The district currently shown (live bindings: importers always see the current one). */
+export let LAYOUT: DistrictLayout = districtLayout(DEFAULT_DISTRICT);
+export let CELLS: Cell[] = [];
+export let COASTAL = false;
+/** The district's lake (far away and empty when there is none). */
+export let LAKE = { x: 0, z: 1e6, r: 0 };
+export let HAS_LAKE = false;
+let MOUNT = 1;
+let ARID = 0;
+let NOISE_DX = 0;
+let NOISE_DZ = 0;
+
+/** Switch the geography to a district (clears the road network caches). */
+export function setWorldLayout(L: DistrictLayout) {
+  LAYOUT = L;
+  CELLS = L.cells.map((c) => ({ x: c.x, z: c.z, theme: c.theme }));
+  COASTAL = L.coastal;
+  HAS_LAKE = !!L.lake;
+  LAKE = L.lake ?? { x: 0, z: 1e6, r: 0 };
+  MOUNT = L.profile.mountains;
+  ARID = L.profile.aridity;
+  NOISE_DX = (L.id % 97) * 53.7;
+  NOISE_DZ = (L.id % 89) * 41.3;
+  ROADS_CACHE = null;
+  INDEX = null;
+}
+
+/** z of the coastline at x (sea is north of it, i.e. smaller z); far away inland. */
 export function coastZ(x: number): number {
-  return -478 + 10 * Math.sin(x / 90) + 6 * Math.sin(x / 37 + 1.3) + 4 * Math.sin(x / 13 + 0.4);
+  if (!COASTAL) return -1e5;
+  return ROWS[0] - 98 + 10 * Math.sin(x / 90) + 6 * Math.sin(x / 37 + 1.3) + 4 * Math.sin(x / 13 + 0.4);
 }
 
 // ---------------------------------------------------------------- noise
@@ -49,7 +87,6 @@ interface Cell {
   z: number;
   theme: CellTheme;
 }
-export const CELLS: Cell[] = [...REGIONS.map((r) => ({ x: r.originX, z: r.originZ, theme: r.theme as CellTheme })), ...FILLER_CELLS];
 
 const HILLS: Record<CellTheme, number> = { city: 3, industrial: 1, suburban: 5, coast: 6, village: 11, forest: 20, highway: 14, lake: 10 };
 const COLORS: Record<CellTheme, [number, number, number]> = {
@@ -65,6 +102,8 @@ const COLORS: Record<CellTheme, [number, number, number]> = {
 const SAND: [number, number, number] = [0.9, 0.84, 0.64];
 const WET_SAND: [number, number, number] = [0.66, 0.6, 0.44];
 const ROCK: [number, number, number] = [0.55, 0.53, 0.47];
+/** dry steppe grass of Central / Eastern / South-eastern Anatolia */
+const STEPPE: [number, number, number] = [0.74, 0.66, 0.4];
 
 /** Normalised influence of each grid cell at a point (smooth, so biomes blend). */
 function weights(x: number, z: number): number[] {
@@ -77,8 +116,6 @@ function weights(x: number, z: number): number[] {
   return w.map((v) => v / sum);
 }
 
-/** The lake lies south of the Göl station, between the road and the mountains. */
-export const LAKE = { x: 0, z: CELL + 140, r: 58 };
 
 /** 0 on station plots, road junctions and the lake shore, rising to 1 in open country (roads excluded). */
 function plotOpenness(x: number, z: number): number {
@@ -114,12 +151,12 @@ function baseHeight(x: number, z: number): number {
   const w = weights(x, z);
   let amp = 0;
   CELLS.forEach((c, i) => (amp += w[i] * HILLS[c.theme]));
-  const n = fbm(x, z);
-  const h = amp * Math.max(0, n - 0.3) * 2;
-  // mountains around the map rim (not towards the sea)
-  const rim = Math.max(Math.abs(x) - 660, z - 640);
-  const mountains = smooth(0, 520, rim) * (30 + 60 * fbm(x * 0.6 + 50, z * 0.6)) * smooth(40, 260, d);
-  return (h + mountains) * plotOpenness(x, z) * smooth(25, 90, d);
+  const n = fbm(x + NOISE_DX, z + NOISE_DZ);
+  const h = amp * (0.55 + MOUNT * 0.6) * Math.max(0, n - 0.3) * 2;
+  // mountains around the map rim (and in the north when there is no sea)
+  const rim = Math.max(Math.abs(x) - RIM_X, z - RIM_Z, COASTAL ? -1e9 : -RIM_Z - z);
+  const mountains = smooth(0, 520, rim) * (22 + 70 * MOUNT * fbm(x * 0.6 + 50 + NOISE_DX, z * 0.6 + NOISE_DZ)) * (COASTAL ? smooth(40, 260, d) : 1);
+  return (h + mountains) * plotOpenness(x, z) * (COASTAL ? smooth(25, 90, d) : 1);
 }
 
 /** Terrain height (m) at a world position: the landscape with the roads graded into it. */
@@ -152,6 +189,9 @@ export function colorAt(x: number, z: number, h: number): [number, number, numbe
     c[1] += col[1] * w[i];
     c[2] += col[2] * w[i];
   });
+  // steppe: yellowed grass, patchy
+  const dry = ARID * (0.55 + 0.45 * fbm(x * 0.7 + 900, z * 0.7)) * 0.85;
+  for (let k = 0; k < 3; k++) c[k] = c[k] * (1 - dry) + STEPPE[k] * dry;
   // sand fading into grass behind the beach
   const beach = 1 - smooth(40, 70, d);
   // rock on high mountain slopes
@@ -180,10 +220,10 @@ export function treeDensity(x: number, z: number): number {
   const w = weights(x, z);
   let dens = 0;
   CELLS.forEach((c, i) => (dens += w[i] * TREE_DENSITY[c.theme]));
-  const cluster = smooth(0.35, 0.7, fbm(x * 1.7 + 300, z * 1.7 - 200));
-  const rim = Math.max(Math.abs(x) - 660, z - 640);
-  dens = Math.max(dens, 0.35 * smooth(0, 200, rim)); // wooded mountain feet
-  return dens * cluster * 1.6 * smooth(0.2, 0.6, openness(x, z));
+  const cluster = smooth(0.35, 0.7, fbm(x * 1.7 + 300 + NOISE_DX, z * 1.7 - 200));
+  const rim = Math.max(Math.abs(x) - RIM_X, z - RIM_Z, COASTAL ? -1e9 : -RIM_Z - z);
+  dens = Math.max(dens, 0.35 * (1 - ARID * 0.7) * smooth(0, 200, rim)); // wooded mountain feet
+  return dens * (1 - ARID * 0.55) * cluster * 1.6 * smooth(0.2, 0.6, openness(x, z));
 }
 
 // ---------------------------------------------------------------- road network
@@ -201,16 +241,15 @@ export interface Road {
   sidewalk?: boolean;
 }
 
-const ROW_SOUTH = ROW_ROADS.slice(1);
-/** Avenue/row crossings and lane junctions: always level ground. */
-const JUNCTIONS: [number, number][] = [
-  ...AVENUES.flatMap((x) => ROW_ROADS.map((z) => [x, z] as [number, number])),
-  [-470, ROW_ROADS[0]],
-  [-470, ROW_ROADS[1]],
-  [130, ROW_ROADS[2]],
-  [-300, ROW_ROADS[2]],
-  [470, ROW_ROADS[1]],
+const LAST_ROW = ROW_ROADS[ROW_ROADS.length - 1];
+/** Country lanes: [id, start x, start road z, direction (+1 south / -1 north)]. */
+const LANES: [string, number, number, number][] = [
+  ['s1', COLS[1] + 130, LAST_ROW, 1],
+  ['s2', COLS[3] + 130, LAST_ROW, 1],
+  ['n1', COLS[2] + 130, ROW_ROADS[0], -1],
 ];
+/** Avenue/row crossings and lane junctions: always level ground. */
+const JUNCTIONS: [number, number][] = [...AVENUES.flatMap((x) => ROW_ROADS.map((z) => [x, z] as [number, number])), ...LANES.map(([, x, z]) => [x, z] as [number, number])];
 
 /** Catmull-Rom through control points, resampled every `step` metres. */
 function spline(ctrl: [number, number][], step = 6): { x: number; z: number }[] {
@@ -254,44 +293,47 @@ function profile(pts: { x: number; z: number }[]): RoadPoint[] {
 
 function buildRoads(): Road[] {
   const roads: Road[] = [];
-  const X0 = -1050;
-  const X1 = 1050;
-  // coastal road: dead straight along the shore
-  const coastal: { x: number; z: number }[] = [];
-  for (let x = X0; x <= X1; x += 8) coastal.push({ x, z: ROW_ROADS[0] });
-  roads.push({ id: 'coastal', kind: 'main', width: 10, pts: profile(coastal), sidewalk: true });
-  // inland rows: straight past the stations, winding up into the hills beyond the map
-  ROW_SOUTH.forEach((rz, i) => {
+  const X0 = -1400;
+  const X1 = 1400;
+  const EDGE = MAP_MAX_X;
+  // rows: straight past the stations, winding into the hills beyond the map; the coastal
+  // road (first row of a seaside district) stays dead straight along the shore
+  ROW_ROADS.forEach((rz, i) => {
     const pts: { x: number; z: number }[] = [];
-    for (let x = X0; x <= X1; x += 6) {
+    const straight = i === 0 && COASTAL;
+    for (let x = X0; x <= X1; x += straight ? 8 : 6) {
       const ax = Math.abs(x);
       const sgn = x < 0 ? 1 : -1;
-      const wander = smooth(575, 700, ax) * (40 * Math.sin((ax - 575) / 75 + i) + 18 * Math.sin((ax - 575) / 29)) * sgn;
+      const wander = straight ? 0 : smooth(EDGE, EDGE + 125, ax) * (40 * Math.sin((ax - EDGE) / 75 + i) + 18 * Math.sin((ax - EDGE) / 29)) * sgn;
       pts.push({ x, z: rz + wander });
     }
-    roads.push({ id: `row${i + 1}`, kind: 'main', width: 10, pts: profile(pts), sidewalk: true });
+    roads.push({ id: straight ? 'coastal' : `row${i}`, kind: 'main', width: 10, pts: profile(pts), sidewalk: true });
   });
   // avenues: winding between the rows, straight where they cross them
   AVENUES.forEach((ax, i) => {
     const pts: { x: number; z: number }[] = [];
-    for (let z = ROW_ROADS[0]; z <= 1050; z += 6) {
+    const zStart = COASTAL ? ROW_ROADS[0] : -1400;
+    for (let z = zStart; z <= 1400; z += 6) {
       let env = 1;
       for (const rz of ROW_ROADS) env *= smooth(14, 75, Math.abs(z - rz));
       const k = i * 2.1;
-      const beyond = smooth(ROW_ROADS[2] + 30, 640, z);
+      const beyond = smooth(LAST_ROW + 30, LAST_ROW + 420, z) + (COASTAL ? 0 : smooth(-ROW_ROADS[0] + 30, -ROW_ROADS[0] + 420, -z));
       const dx = env * (24 * Math.sin(z / 58 + k) + 9 * Math.sin(z / 21 + k * 1.7)) + beyond * 70 * Math.sin(z / 95 + k);
       pts.push({ x: ax + dx, z });
     }
     roads.push({ id: `ave${i + 1}`, kind: 'main', width: 10, pts: profile(pts) });
   });
   // country lanes over the hills
-  const lanes: [string, [number, number][]][] = [
-    ['forest', [[-470, ROW_ROADS[0]], [-470, -290], [-445, -215], [-505, -140], [-455, -70], [-490, 5], [-470, ROW_ROADS[1]]]],
-    ['mountain', [[130, ROW_ROADS[2]], [132, 470], [168, 520], [118, 575], [178, 640], [100, 700], [160, 770], [90, 850], [140, 950]]],
-    ['koy', [[-300, ROW_ROADS[2]], [-295, 480], [-345, 545], [-280, 610], [-355, 690], [-300, 780], [-360, 900]]],
-    ['vineyard', [[470, ROW_ROADS[1]], [500, 10], [560, -30], [640, -10], [720, -70], [800, -40], [900, -110]]],
-  ];
-  for (const [id, ctrl] of lanes) roads.push({ id: `lane-${id}`, kind: 'lane', width: 6, pts: profile(spline(ctrl)) });
+  for (const [id, x0, z0, dir] of LANES) {
+    if (dir < 0 && COASTAL) continue; // the sea is there
+    const ctrl: [number, number][] = [[x0, z0]];
+    let z = z0;
+    for (let k = 1; k <= 7; k++) {
+      z += dir * (60 + ((k * 37) % 30));
+      ctrl.push([x0 + (k % 2 ? 1 : -1) * (25 + ((k * 53) % 40)), z]);
+    }
+    roads.push({ id: `lane-${id}`, kind: 'lane', width: 6, pts: profile(spline(ctrl)) });
+  }
   return roads;
 }
 
@@ -350,3 +392,5 @@ export function nearestRoad(x: number, z: number): { dist: number; h: number; ha
   }
   return best;
 }
+
+setWorldLayout(LAYOUT);

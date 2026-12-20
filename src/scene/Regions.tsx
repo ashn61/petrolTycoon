@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import { useShallow } from 'zustand/react/shallow';
-import { FILLER_CELLS, REGIONS, type CellTheme, type RegionConfig, type RegionTheme } from '../game/config/regions';
+import { districtRegions, type CellTheme, type RegionConfig, type RegionTheme } from '../game/config/regions';
 import { useGame } from '../game/store';
-import { worldFor } from '../game/world/world';
+import { getWorld, worldFor } from '../game/world/world';
+import { districtOfSlot } from '../game/world/turkey';
 import { LAND, ROAD } from '../game/world/layout';
 import { levelOf } from '../game/derived';
 import { mats, signTexture } from './materials';
@@ -45,7 +46,7 @@ function roadside(r: () => number, out: PropSpec[]) {
   out.push({ kit: 'city-roads', name: 'sign-highway-wide', p: [-110 + r() * 20, 0, ROAD.z + 8.5], r: Math.PI, s: 12 });
 }
 
-export function sceneryFor(theme: RegionTheme, seed: number): PropSpec[] {
+export function sceneryFor(theme: RegionTheme, seed: number, beach = false): PropSpec[] {
   // (themeExtras handles forest / coast / lake)
   const r = rng(seed);
   const out: PropSpec[] = [];
@@ -74,7 +75,7 @@ export function sceneryFor(theme: RegionTheme, seed: number): PropSpec[] {
       for (let x = -140; x <= 140; x += 21) out.push({ kit: 'city-suburban', name: pick(r, houses), p: [x + 6, 0, 95], r: FACE_ROAD_FAR, s: 11, paint: pick(r, HOUSE_PAINTS) });
       trees(r, 26, -150, 150, 80, 110, out);
       // beach umbrellas on the sand behind the station
-      for (let i = 0; i < 16; i++) out.push({ kit: 'city-commercial', name: 'detail-parasol-a', p: [-140 + r() * 280, 0, -62 - r() * 16], r: r() * 6.28, s: 7 });
+      if (beach) for (let i = 0; i < 16; i++) out.push({ kit: 'city-commercial', name: 'detail-parasol-a', p: [-140 + r() * 280, 0, -62 - r() * 16], r: r() * 6.28, s: 7 });
       break;
     }
     case 'industrial': {
@@ -261,7 +262,7 @@ const RegionView = memo(function RegionView({ region }: { region: RegionConfig }
   const rivalId = useGame((s) => rivalOf(s.company, region.id)?.id ?? null);
   const rival = useGame((s) => (rivalId ? s.company.rivals.find((r) => r.id === rivalId) ?? null : null));
   const near = useNearCamera(region.originX, region.originZ, 480);
-  const props = useMemo(() => grounded(sceneryFor(region.theme, region.originX * 7 + region.originZ * 3 + 5000), region.originX, region.originZ), [region]);
+  const props = useMemo(() => grounded(sceneryFor(region.theme, region.district * 13 + region.index * 101 + 5000, region.beach), region.originX, region.originZ), [region]);
   const world = station ? worldFor(station, region.id) : null;
   useEffect(() => {
     if (world) world.visible = near;
@@ -271,11 +272,11 @@ const RegionView = memo(function RegionView({ region }: { region: RegionConfig }
     <group>
       <group position={[region.originX, 0, region.originZ]}>
         <ThemeGround theme={region.theme} ox={region.originX} oz={region.originZ} vineyard={region.vineyard} />
-        {region.theme === 'suburban' && <SeaTraffic ox={region.originX} oz={region.originZ} />}
+        {region.beach && <SeaTraffic ox={region.originX} oz={region.originZ} />}
         {region.theme === 'coast' && <FishingHarbor ox={region.originX} oz={region.originZ} />}
         {region.theme === 'lake' && <LakeBoats />}
-        {region.theme === 'industrial' && <Port ox={region.originX} oz={region.originZ} />}
-        <Landscape theme={region.theme} seed={region.originX * 3 + region.originZ * 11 + 17} ox={region.originX} oz={region.originZ} />
+        {region.port && <Port ox={region.originX} oz={region.originZ} />}
+        <Landscape theme={region.theme} seed={region.district * 7 + region.index * 31 + 17} ox={region.originX} oz={region.originZ} />
         {props.map((p, i) => (
           <Prop key={i} {...p} />
         ))}
@@ -374,36 +375,27 @@ function themeExtras(theme: CellTheme, r: () => number, out: PropSpec[]) {
   return out;
 }
 
-/** Empty grid cell: fishing town, forest, vineyards, lake. */
-const FillerCell = memo(function FillerCell({ x, z, theme, name }: { x: number; z: number; theme: CellTheme; name: string }) {
-  const near = useNearCamera(x, z, 480);
-  const props = useMemo(() => grounded(sceneryFor(theme, x * 7 + z * 3 + 9000), x, z), [theme, x, z]);
-  if (!near) return null;
-  return (
-    <group position={[x, 0, z]}>
-      <ThemeGround theme={theme} ox={x} oz={z} vineyard={name === 'Bağlar'} />
-      <Landscape theme={theme} seed={x * 3 + z * 11 + 4242} ox={x} oz={z} />
-      {theme === 'lake' && <LakeBoats />}
-      {theme === 'coast' && <FishingHarbor ox={x} oz={z} />}
-      {props.map((p, i) => (
-        <Prop key={i} {...p} />
-      ))}
-    </group>
-  );
-});
-
-export function Regions() {
+export function Regions({ district }: { district: number }) {
+  const regions = useMemo(() => districtRegions(district), [district]);
+  const stationIds = useGame(useShallow((s) => s.company.stations.map((x) => `${x.stationId}|${x.regionId}`)));
   useEffect(() => {
     // warm the cache for the start region first, the rest load lazily
     preloadProps(sceneryFor('city', 1000));
   }, []);
+  useEffect(() => {
+    // stations in other districts keep trading, but spawn no decorative traffic
+    for (const k of stationIds) {
+      const [id, region] = k.split('|');
+      if (districtOfSlot(region) !== district) {
+        const w = getWorld(id);
+        if (w) w.visible = false;
+      }
+    }
+  }, [stationIds, district]);
   return (
     <group>
-      {REGIONS.map((r) => (
+      {regions.map((r) => (
         <RegionView key={r.id} region={r} />
-      ))}
-      {FILLER_CELLS.map((c) => (
-        <FillerCell key={`${c.x},${c.z}`} {...c} />
       ))}
     </group>
   );

@@ -7,11 +7,13 @@ import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { VehicleVisual, preloadVehicleModels } from './KenneyVehicles';
 import { mats } from './materials';
 import type { Vehicle, World } from '../game/world/world';
-import { REGION_MAP, MAP_MAX_X, MAP_MAX_Z, MAP_MIN_X, MAP_MIN_Z } from '../game/config/regions';
+import { regionOf } from '../game/config/regions';
+import { districtOfSlot } from '../game/world/turkey';
+import { MAP_MAX_X, MAP_MAX_Z, MAP_MIN_X, MAP_MIN_Z } from '../game/world/geo';
 
 const focusOf = (regionId: string) => {
-  const r = REGION_MAP[regionId as keyof typeof REGION_MAP];
-  return new THREE.Vector3((r?.originX ?? 0) + 8, 0, (r?.originZ ?? 0) + 6);
+  const r = regionOf(regionId);
+  return new THREE.Vector3(r.originX + 8, 0, r.originZ + 6);
 };
 import { engine } from '../game/engine';
 import { useGame } from '../game/store';
@@ -246,12 +248,25 @@ export function CameraRig() {
   // fly to the active station when asked (station switch / purchase / new game)
   const focusTick = useGame((st) => st.ui.focusTick);
   const fly = useRef<{ from: THREE.Vector3; to: THREE.Vector3; t: number } | null>(null);
+  const lastDistrict = useRef(districtOfSlot(useGame.getState().game.regionId));
   useEffect(() => {
     const c = controls.current;
     if (!c) return;
     const g = useGame.getState().game;
-    fly.current = { from: c.target.clone(), to: focusOf(g.regionId), t: 0 };
-  }, [focusTick]);
+    const to = focusOf(g.regionId);
+    const district = districtOfSlot(g.regionId);
+    if (district !== lastDistrict.current) {
+      // another district: a different world, jump there instead of flying over it
+      lastDistrict.current = district;
+      const off = camera.position.clone().sub(c.target);
+      c.target.copy(to);
+      camera.position.copy(to).add(off);
+      c.update();
+      fly.current = null;
+      return;
+    }
+    fly.current = { from: c.target.clone(), to, t: 0 };
+  }, [focusTick, camera]);
   useFrame((_, dt) => {
     const f = fly.current;
     const c = controls.current;

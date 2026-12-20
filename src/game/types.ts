@@ -166,7 +166,8 @@ export interface Notification {
   time: number;
 }
 
-export type RegionId = 'koy' | 'sahil' | 'merkez' | 'sanayi' | 'otoyol' | 'kasaba' | 'orman' | 'baglar' | 'gol';
+/** Station plot id: "<districtId>-<plot index 0..19>" (see world/turkey.ts). */
+export type RegionId = string;
 
 export type RivalStrategy = 'ucuz' | 'dengeli' | 'premium';
 
@@ -178,9 +179,10 @@ export interface RivalState {
   color: string;
   strategy: RivalStrategy;
   money: number;
-  regions: RegionId[];
-  /** day each region was acquired (for growth) */
-  since: Partial<Record<RegionId, number>>;
+  /** a pool of single local owners (not a real chain): never expands, not ranked */
+  independent?: boolean;
+  /** day a plot was acquired (for growth); plots owned from the start are missing */
+  since: Record<RegionId, number>;
   reputation: number;
   /** revenue of the last finished day */
   dayRevenue: number;
@@ -253,6 +255,12 @@ export interface CompanyGlobals {
   cheats?: { infiniteMoney?: boolean; unlockAll?: boolean };
   /** competitor chains */
   rivals: RivalState[];
+  /** plot owners (chain id or null) of every district the player has entered */
+  districts: Record<string, (string | null)[]>;
+  /** district chosen at the start */
+  homeDistrict: number;
+  /** province / district picked on the start screen */
+  setupDone?: boolean;
   rivalNews: RivalNews[];
   standing: Standing;
   /** guided tour seen (per save) */

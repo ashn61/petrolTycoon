@@ -377,6 +377,7 @@ const IDS: UpgradeId[] = [
 export function Amenities() {
   const owned = useSt(useShallow((s: GameState) => IDS.map((id) => (has(s, id) ? '1' : '0')).join('')));
   const name = useSt((s) => s.stationName);
+  const regionId = useSt((s) => s.regionId);
   const show = useMemo(() => Object.fromEntries(IDS.map((id, i) => [id, owned[i] === '1'])) as Record<string, boolean>, [owned]);
   return (
     <group>
@@ -406,7 +407,7 @@ export function Amenities() {
       {show.brand_campaign && (
         <Billboard x={-122} z={34} bg="#9a3412" lines={[{ text: 'BÖLGENİN 1 NUMARASI', size: 30, color: '#fff' }, { text: name.toUpperCase(), size: 34, color: '#fde68a' }]} />
       )}
-      {show.marine_dock && <MarineDock />}
+      {show.marine_dock && <MarineDock regionId={regionId} />}
       <RestArea show={show} />
     </group>
   );

@@ -1,6 +1,6 @@
 // Suppliers, upgrades and quests.
 
-import type { RegionId, GameState, UpgradeId } from '../types';
+import type { GameState, UpgradeId } from '../types';
 
 export interface SupplierConfig {
   id: string;
@@ -52,7 +52,8 @@ export interface UpgradeConfig {
   icon: string;
   mods?: UpgradeMods;
   /** only buildable in these regions */
-  regions?: RegionId[];
+  /** only for stations on the sea shore */
+  seaside?: boolean;
 }
 
 export const UPGRADES: UpgradeConfig[] = [
@@ -110,7 +111,7 @@ export const UPGRADES: UpgradeConfig[] = [
   { id: 'fleet_deals', name: 'Filo Anlaşmaları', category: 'pazarlama', icon: '🤝', cost: 180_000, level: 7, requires: [], description: 'Nakliye ve servis firmalarıyla anlaşma.', effect: '+%50 ağır vasıta, +%6 trafik', mods: { heavy: 1.5, traffic: 1.06 } },
   { id: 'bulk_contract', name: 'Toptan Alım Sözleşmesi', category: 'pazarlama', icon: '📑', cost: 200_000, level: 8, requires: ['smart_tanks'], description: 'Rafineriyle yıllık hacim anlaşması.', effect: 'Yakıt alış fiyatı -%2,5', mods: { wholesale: 0.975 } },
   { id: 'brand_campaign', name: 'Bölgesel Marka Kampanyası', category: 'pazarlama', icon: '📺', cost: 300_000, level: 9, requires: ['billboard'], description: 'TV ve radyo reklamları.', effect: '+%12 trafik, +2 memnuniyet', mods: { traffic: 1.12, satisfaction: 2 } },
-  { id: 'marine_dock', name: 'Tekne Yakıt İskelesi', category: 'hizmet', icon: '⛵', cost: 160_000, level: 4, requires: [], regions: ['sahil'], description: 'Denizden gelen tekne ve yatlara yakıt satan iskele. Sadece Sahil bölgesinde.', effect: '+420 ₺/saat tekne yakıtı, +%4 trafik', mods: { passive: 420, traffic: 1.04 } },
+  { id: 'marine_dock', name: 'Tekne Yakıt İskelesi', category: 'hizmet', icon: '⛵', cost: 160_000, level: 4, requires: [], seaside: true, description: 'Denizden gelen tekne ve yatlara yakıt satan iskele. Sadece deniz kenarındaki (sahil / balıkçı) istasyonlarda.', effect: '+420 ₺/saat tekne yakıtı, +%4 trafik', mods: { passive: 420, traffic: 1.04 } },
   { id: 'market_4', name: 'Kafe & Market (Sv.4)', category: 'market', icon: '☕', cost: 320_000, level: 8, requires: ['market_3'], description: 'Oturma alanlı kafe-market.', effect: 'Kapasite ×5, +%80 satış, +itibar' },
 ];
 
@@ -146,14 +147,14 @@ export const QUESTS: QuestConfig[] = [
   { id: 'q_day100', title: 'Günlük 100 müşteri kapasitesine ulaş', description: 'Tek bir günde 100 müşteriye hizmet ver.', reward: 30_000, xp: 40, progress: (s) => pct(Math.max(s.today.customers, ...s.history.map((h) => h.customers), 0), 100), progressLabel: (s) => `${Math.max(s.today.customers, ...s.history.map((h) => h.customers), 0)} / 100` },
   { id: 'q_ciro50k', title: '50.000 TL günlük ciro elde et', description: 'Bir günde toplam 50.000 TL satış yap.', reward: 15_000, xp: 30, progress: (s) => pct(Math.max(dayRevenue(s), ...s.history.map((h) => Object.values(h.income).reduce((a, b) => a + b, 0) - h.income.quest), 0), 50_000), progressLabel: (s) => `${fmt(Math.min(50_000, dayRevenue(s)))} / 50.000 TL (bugün)` },
   { id: 'q_service', title: 'Lastik & bakım servisi aç', description: 'Batı arazisini al ve servis atölyesini kur.', reward: 40_000, xp: 40, progress: (s) => (has(s, 'service') ? 1 : 0), progressLabel: (s) => (has(s, 'service') ? 'Açık' : 'Kapalı') },
-  { id: 'q_station2', title: 'İkinci istasyonunu aç', description: 'Harita menüsünden başka bir bölgede arsa al ve istasyon kur.', reward: 80_000, xp: 60, progress: (s) => pct(s.stationCount, 2), progressLabel: (s) => `${Math.min(2, s.stationCount)} / 2 istasyon` },
+  { id: 'q_station2', title: 'İkinci istasyonunu aç', description: 'Harita menüsünden ilçende ya da başka bir ilçede boş arsa al ve istasyon kur.', reward: 80_000, xp: 60, progress: (s) => pct(s.stationCount, 2), progressLabel: (s) => `${Math.min(2, s.stationCount)} / 2 istasyon` },
   { id: 'q_sat85', title: 'Müşteri memnuniyetini %85’e çıkar', description: 'Ortalama memnuniyet %85 veya üzeri olsun.', reward: 25_000, xp: 30, progress: (s) => pct(s.satisfaction, 85), progressLabel: (s) => `%${Math.round(s.satisfaction)} / %85` },
   { id: 'q_6pumps', title: '6 pompaya ulaş', description: 'Üçüncü pompa adasını kur.', reward: 50_000, xp: 50, progress: (s) => (has(s, 'pump_island_3') ? 1 : 0), progressLabel: (s) => (has(s, 'pump_island_3') ? '6 pompa' : 'Eksik') },
   { id: 'q_ciro500k', title: '500.000 TL günlük ciro', description: 'Bir günde 500.000 TL satış yap.', reward: 100_000, xp: 80, progress: (s) => pct(dayRevenue(s), 500_000), progressLabel: (s) => `${fmt(Math.min(500_000, dayRevenue(s)))} / 500.000 TL (bugün)` },
   { id: 'q_truckpark', title: 'TIR parkı aç', description: 'Doğu arazisini al ve TIR parkını kur.', reward: 60_000, xp: 60, progress: (s) => (has(s, 'truck_park') ? 1 : 0), progressLabel: (s) => (has(s, 'truck_park') ? 'Açık' : 'Kapalı') },
-  { id: 'q_chain', title: '4 istasyonlu zincir kur', description: 'Dört farklı bölgede istasyon işlet.', reward: 300_000, xp: 150, progress: (s) => pct(s.stationCount, 4), progressLabel: (s) => `${Math.min(4, s.stationCount)} / 4 istasyon` },
+  { id: 'q_chain', title: '4 istasyonlu zincir kur', description: 'Dört istasyon işlet.', reward: 300_000, xp: 150, progress: (s) => pct(s.stationCount, 4), progressLabel: (s) => `${Math.min(4, s.stationCount)} / 4 istasyon` },
   { id: 'q_million', title: 'Kasada 2.000.000 TL biriktir', description: 'Gerçek bir akaryakıt imparatorluğu.', reward: 250_000, xp: 150, progress: (s) => pct(s.money, 2_000_000), progressLabel: (s) => `${fmt(Math.min(2_000_000, s.money))} / 2.000.000 TL` },
-  { id: 'q_buyout', title: 'Bir rakip istasyonu satın al', description: 'Harita menüsünde rakibe ait bir bölge seç ve satın alma teklifi ver.', reward: 150_000, xp: 100, progress: (s) => pct(s.stats.acquisitions ?? 0, 1), progressLabel: (s) => `${Math.min(1, s.stats.acquisitions ?? 0)} / 1` },
+  { id: 'q_buyout', title: 'Bir rakip istasyonu satın al', description: 'Harita menüsünde rakibe ait bir arsa seç ve satın alma teklifi ver.', reward: 150_000, xp: 100, progress: (s) => pct(s.stats.acquisitions ?? 0, 1), progressLabel: (s) => `${Math.min(1, s.stats.acquisitions ?? 0)} / 1` },
   { id: 'q_rank1', title: 'Şirket değerinde 1. sıraya çık', description: 'Rekabet tablosunda tüm rakip zincirleri geç.', reward: 250_000, xp: 150, progress: (s) => (s.standing?.rank === 1 && s.history.length > 0 ? 1 : s.standing ? 1 / s.standing.rank : 0), progressLabel: (s) => `${s.standing?.rank ?? '-'}. sıra` },
-  { id: 'q_chain7', title: '7 istasyonlu dev zincir', description: 'Haritadaki dokuz bölgenin yedisinde istasyon işlet.', reward: 600_000, xp: 250, progress: (s) => pct(s.stationCount, 7), progressLabel: (s) => `${Math.min(7, s.stationCount)} / 7 istasyon` },
+  { id: 'q_chain7', title: '7 istasyonlu dev zincir', description: 'Türkiye genelinde 7 istasyon işlet.', reward: 600_000, xp: 250, progress: (s) => pct(s.stationCount, 7), progressLabel: (s) => `${Math.min(7, s.stationCount)} / 7 istasyon` },
 ];

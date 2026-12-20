@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isSeaside, regionOf } from '../../game/config/regions';
 import { useGame } from '../../game/store';
 import { has, levelOf, upgradeAvailability } from '../../game/derived';
 import { UPGRADES, type UpgradeCategory } from '../../game/config/content';
@@ -21,7 +22,7 @@ export function UpgradesPanel() {
   const [cat, setCat] = useState<UpgradeCategory | 'hepsi'>('hepsi');
   const [confirm, setConfirm] = useState<string | null>(null);
   const level = levelOf(g.xp);
-  const list = UPGRADES.filter((u) => (!u.regions || u.regions.includes(g.regionId)) && (cat === 'hepsi' || u.category === cat)).sort((a, b) => {
+  const list = UPGRADES.filter((u) => (!u.seaside || isSeaside(regionOf(g.regionId))) && (cat === 'hepsi' || u.category === cat)).sort((a, b) => {
     const oa = has(g, a.id) ? 2 : 0;
     const ob = has(g, b.id) ? 2 : 0;
     return oa - ob || a.level - b.level || a.cost - b.cost;

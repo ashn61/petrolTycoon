@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { memo, useMemo } from 'react';
-import { roads, type RoadPoint } from '../game/world/geo';
+import { MAP_MAX_X, roads, type RoadPoint } from '../game/world/geo';
 import { mats, roadTexture } from './materials';
 
 /** A strip along a polyline: `off` shifts it sideways, `w` is its width, u runs along the length in `uScale` m. */
@@ -52,7 +52,7 @@ export const Roads = memo(function Roads() {
         meshes.push({ geo: ribbon(r.pts, r.width, r.id.startsWith('ave') ? 0.1 : 0.08), mat: asphalt });
         if (r.sidewalk) {
           // sidewalk through the towns only
-          const town = r.pts.filter((p) => Math.abs(p.x) < 575);
+          const town = r.pts.filter((p) => Math.abs(p.x) < MAP_MAX_X + 5);
           meshes.push({ geo: ribbon(town, 3, 0.06, 6.5), mat: mats().concrete });
         }
       } else {

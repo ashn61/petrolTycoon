@@ -1,6 +1,8 @@
 import { FUELS, MARKET_ITEMS, MARKET_ITEM_IDS, SAVE_VERSION, SERVICE_BASE_PRICE, START_MONEY, START_TIME, WASH_BASE_PRICE } from './config/balance';
 import type { CompanyState, DayLedger, FuelType, MarketItemId, MarketItemState, RegionId, StationState } from './types';
-import { REGION_MAP } from './config/regions';
+import { regionOf } from './config/regions';
+import { CENTER_SLOT, DEFAULT_DISTRICT, DISTRICT_MAP, defaultOwners, districtLabel, plotsByCentrality, slotId } from './world/turkey';
+import { CHAINS } from './config/chains';
 import { generateCandidates } from './systems/staff';
 import { createRivals } from './config/rivals';
 
@@ -22,7 +24,7 @@ export function emptyLedger(day: number): DayLedger {
 
 export function createStation(regionId: RegionId, stationId: string, stationName: string, day: number, starterStock = true): StationState {
   const fuels = {} as StationState['fuels'];
-  const region = REGION_MAP[regionId];
+  const region = regionOf(regionId);
   for (const f of Object.keys(FUELS) as FuelType[]) {
     const c = FUELS[f];
     fuels[f] = {
@@ -58,14 +60,37 @@ export function createStation(regionId: RegionId, stationId: string, stationName
   };
 }
 
-export function createInitialCompany(companyName = 'Yolüstü Petrol'): CompanyState {
-  const first = createStation('merkez', 'st-merkez', companyName, 1);
+/**
+ * Picks the start plot in a district: the most central free plot. If every plot already has
+ * a station, the player still gets one: the most central competitor hands its station over.
+ */
+export function startPlot(district: number): { index: number; from: string | null } {
+  const owners = defaultOwners(district);
+  const order = plotsByCentrality();
+  const free = order.find((i) => !owners[i]);
+  if (free != null) return { index: free, from: null };
+  const indep = order.find((i) => CHAINS.find((c) => c.id === owners[i])?.independent);
+  const index = indep ?? CENTER_SLOT;
+  return { index, from: owners[index] };
+}
+
+export function createInitialCompany(companyName = 'Yolüstü Petrol', district = DEFAULT_DISTRICT, setupDone = true): CompanyState {
+  if (!DISTRICT_MAP.has(district)) district = DEFAULT_DISTRICT;
+  const start = startPlot(district);
+  const slot = slotId(district, start.index);
+  const first = createStation(slot, `st-${slot}`, companyName, 1);
+  const owners = [...defaultOwners(district)];
+  owners[start.index] = null;
+  const chain = CHAINS.find((c) => c.id === start.from);
+  const welcome = chain
+    ? `🔑 ${districtLabel(district)} ilçesinde boş istasyon arsası kalmamıştı. ${chain.independent ? 'Bir bağımsız işletmeci' : chain.name} buradaki istasyonunu başlangıç için sana devretti!`
+    : `⛽ ${districtLabel(district)} — ${regionOf(slot).name} istasyonun hazır. Bol kazançlar!`;
   return {
     version: SAVE_VERSION,
     companyName,
     money: START_MONEY,
     time: START_TIME,
-    speed: 1,
+    speed: setupDone ? 1 : 0,
     xp: 0,
     candidates: generateCandidates(1),
     candidatesDay: 1,
@@ -87,15 +112,18 @@ export function createInitialCompany(companyName = 'Yolüstü Petrol'): CompanyS
       hires: 0,
       bestDayRevenue: 0,
     },
-    notifications: [],
+    notifications: [{ id: 'welcome', text: welcome, kind: chain ? 'warning' : 'success', time: START_TIME }],
     negativeDays: 0,
     gameOver: false,
     lastWeeklyReportDay: 0,
     stationCount: 1,
     rivals: createRivals(),
     rivalNews: [],
-    standing: { rank: 1, total: 4, share: 0.25 },
+    standing: { rank: 1, total: CHAINS.filter((c) => !c.independent).length + 1, share: 0 },
     tutorialDone: false,
+    districts: { [district]: owners },
+    homeDistrict: district,
+    setupDone,
     stations: [first],
     activeStation: first.stationId,
   };

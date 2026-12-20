@@ -2,7 +2,10 @@ import { useEffect, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGame, type PanelId } from '../game/store';
 import { dayOf, formatClock, isNight, levelOf, sumRecord, weekdayName, xpForLevel } from '../game/derived';
-import { REGION_MAP } from '../game/config/regions';
+import { regionOf } from '../game/config/regions';
+import { DISTRICT_MAP } from '../game/world/turkey';
+
+const districtShort = (id: number) => DISTRICT_MAP.get(id)?.name ?? '';
 import { Icon, WEATHER_ICON, type IconName } from './icons';
 import { SPEEDS, WEATHER } from '../game/config/balance';
 import { QUESTS } from '../game/config/content';
@@ -44,7 +47,7 @@ function StationSwitch({ compact }: { compact?: boolean }) {
     const i = ids.indexOf(d.active);
     sw(ids[(i + dir + ids.length) % ids.length]);
   };
-  const r = REGION_MAP[d.region];
+  const r = regionOf(d.region);
   return (
     <div className="flex min-w-0 items-center gap-1">
       {ids.length > 1 && !compact && (
@@ -52,7 +55,7 @@ function StationSwitch({ compact }: { compact?: boolean }) {
       )}
       <button type="button" onClick={() => open('harita')} className="min-w-0 text-left leading-tight" title="Harita / istasyon değiştir">
         <div className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-amber-400 sm:text-[10px]">
-          <span className="truncate">{r?.short ?? ''}{ids.length > 1 ? ` · ${ids.indexOf(d.active) + 1}/${ids.length}` : ''}</span>
+          <span className="truncate">{districtShort(r.district)} · {r.short}{ids.length > 1 ? ` · ${ids.indexOf(d.active) + 1}/${ids.length}` : ''}</span>
           <span className="text-slate-400">▾</span>
         </div>
         <div className={`truncate font-bold ${compact ? 'max-w-[7.5rem] text-[11px]' : 'max-w-44 text-sm'}`}>{d.name}</div>

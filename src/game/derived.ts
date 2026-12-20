@@ -18,7 +18,7 @@ import {
   MAINTENANCE_PER_DAY,
 } from './config/balance';
 import { UPGRADE_MAP, type UpgradeMods } from './config/content';
-import { REGION_MAP } from './config/regions';
+import { isSeaside, regionOf } from './config/regions';
 import type { FuelType, GameState, MarketItemId, StaffMember, StaffRole, UpgradeId } from './types';
 import { rivalPressure } from './config/rivals';
 
@@ -95,7 +95,7 @@ export const pendingLiters = (s: GameState, f: FuelType) =>
 export function upgradeAvailability(s: GameState, id: UpgradeId): { ok: boolean; reason?: string } {
   const u = UPGRADE_MAP[id];
   if (has(s, id)) return { ok: false, reason: 'Satın alındı' };
-  if (u.regions && !u.regions.includes(s.regionId)) return { ok: false, reason: 'Bu bölgede yok' };
+  if (u.seaside && !isSeaside(regionOf(s.regionId))) return { ok: false, reason: 'Sadece deniz kenarında' };
   const lvl = levelOf(s.xp);
   if (lvl < u.level && !s.cheats?.unlockAll) return { ok: false, reason: `Seviye ${u.level} gerekli` };
   const missing = u.requires.filter((r) => !has(s, r));
@@ -156,7 +156,7 @@ export function fuelPriceFactor(s: GameState): number {
 }
 
 export function trafficMultiplier(s: GameState): number {
-  let m = WEATHER[s.weather].traffic * (REGION_MAP[s.regionId]?.traffic ?? 1);
+  let m = WEATHER[s.weather].traffic * (regionOf(s.regionId).traffic ?? 1);
   if (has(s, 'sign_pylon')) m *= 1.15;
   m *= 0.55 + s.reputation / 100 * 0.9; // rep 50 -> 1.0
   m *= 1 + (marketLevel(s) - 1) * 0.06;

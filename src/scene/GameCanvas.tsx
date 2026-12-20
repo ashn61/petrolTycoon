@@ -1,10 +1,30 @@
 import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, Environment, Lightformer } from '@react-three/drei';
-import { Suspense } from 'react';
+import { Suspense, useMemo, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { Ground } from './Station';
 import { Regions } from './Regions';
 import { CameraRig, DayNight, Rain } from './Dynamic';
+import { useGame } from '../game/store';
+import { districtLayout, districtOfSlot } from '../game/world/turkey';
+import { setWorldLayout } from '../game/world/geo';
+
+/** The 3D world of one district; rebuilt from scratch when the active station is elsewhere. */
+function DistrictWorld({ id, children }: { id: number; children: ReactNode }) {
+  // switch the geography before any child builds terrain, roads or scenery
+  useMemo(() => setWorldLayout(districtLayout(id)), [id]);
+  return <group>{children}</group>;
+}
+
+function World() {
+  const district = useGame((s) => districtOfSlot(s.game.regionId));
+  return (
+    <DistrictWorld key={district} id={district}>
+      <Ground />
+      <Regions district={district} />
+    </DistrictWorld>
+  );
+}
 
 const isMobile = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
@@ -28,8 +48,7 @@ export default function GameCanvas() {
         </Environment>
       </Suspense>
       <DayNight />
-      <Ground />
-      <Regions />
+      <World />
       <Rain />
       <CameraRig />
       <AdaptiveDpr pixelated />

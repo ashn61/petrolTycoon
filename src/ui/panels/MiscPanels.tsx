@@ -183,7 +183,7 @@ export function SettingsPanel() {
         {confirmReset ? (
           <div className="flex items-center gap-2">
             <span className="text-xs text-rose-300">Mevcut ilerleme silinecek (yedek saklanır). Emin misin?</span>
-            <Button variant="danger" small onClick={() => { newGame(); setConfirmReset(false); }}>Evet, sıfırla</Button>
+            <Button variant="danger" small onClick={() => { newGame(); setConfirmReset(false); }}>Evet, il/ilçe seç</Button>
             <Button variant="ghost" small onClick={() => setConfirmReset(false)}>Vazgeç</Button>
           </div>
         ) : (

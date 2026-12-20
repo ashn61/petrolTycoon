@@ -15,7 +15,7 @@ import {
   washDemandMultiplier,
 } from '../systems/economy';
 import type { FuelType, GameState, RegionId, VehicleKind } from '../types';
-import { REGION_MAP } from '../config/regions';
+import { regionOf } from '../config/regions';
 import {
   ENTRANCE_X,
   EXIT_X,
@@ -213,7 +213,7 @@ export class World {
 
   private pickKind(s: GameState): VehicleKind {
     const heavyMul = (has(s, 'truck_park') ? 1.6 : 1) * mods(s).heavy;
-    const mix = REGION_MAP[this.regionId]?.vehicles;
+    const mix = regionOf(this.regionId).vehicles;
     const entries = Object.values(VEHICLE_KINDS).map((k) => [k.kind, (mix?.[k.kind] ?? k.weight) * (k.kind === 'truck' || k.kind === 'bus' ? heavyMul : 1)] as const);
     const total = entries.reduce((a, [, w]) => a + w, 0);
     let r = Math.random() * total;

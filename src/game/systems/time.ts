@@ -15,7 +15,7 @@ import { mods,
 } from '../derived';
 import { emptyLedger } from '../initialState';
 import type { CompanyState, DayLedger, FuelType, GameState, WeatherKind } from '../types';
-import { REGION_MAP } from '../config/regions';
+import { regionOf } from '../config/regions';
 import { applyTo, questView } from '../lens';
 import { addExpense, addIncome, addXp, notify } from './common';
 import { autoOrderCheck } from './economy';
@@ -84,7 +84,7 @@ function marketPrices(c: CompanyState): CompanyState {
     ...c,
     stations: c.stations.map((st) => {
       const fuels = { ...st.fuels };
-      const mul = REGION_MAP[st.regionId]?.competitor ?? 1;
+      const mul = regionOf(st.regionId).competitor ?? 1;
       for (const f of Object.keys(fuels) as FuelType[]) {
         let competitor = wholesale[f] * (1.1 + Math.random() * 0.05) * mul;
         // a rival chain next door sets the local price

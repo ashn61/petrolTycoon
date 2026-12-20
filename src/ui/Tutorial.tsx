@@ -17,7 +17,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     title: 'Hoş geldin patron!',
-    text: 'Ben Selin, yeni sekreterin. Şehir girişindeki küçük bir benzin istasyonuyla başlıyorsun. Amacın: istasyonu büyütmek, yeni bölgelerde şube açmak ve rakip zincirleri geride bırakmak. Seninle kısa bir tur yapıp nelerin nerede olduğunu göstereyim.',
+    text: 'Ben Selin, yeni sekreterin. Seçtiğin ilçede küçük bir benzin istasyonuyla başlıyorsun. Amacın: istasyonu büyütmek, Türkiye’nin dört bir yanında şube açmak ve rakip zincirleri geride bırakmak. Seninle kısa bir tur yapıp nelerin nerede olduğunu göstereyim.',
   },
   {
     title: 'Müşteriler kendiliğinden gelir',
@@ -25,13 +25,13 @@ const STEPS: Step[] = [
   },
   { target: 'money', title: 'Kasa', text: 'Kasandaki para. Yakıt ve market satışları kasaya girer; yakıt alımı, maaşlar ve elektrik çıkar. Kasa 3 gün üst üste ekside kalırsa iflas edersin — dikkat!' },
   { target: 'speed', title: 'Zamanı yönet', text: 'Oyunu duraklatabilir veya 2x–8x hızlandırabilirsin. Bir şeyler ayarlarken durdurmak iyi bir fikir. Her gün sonunda bir rapor çıkar.' },
-  { target: 'quest', title: 'Görevler yol gösterir', text: 'Ne yapacağını bilmiyorsan görevi takip et. Her görev para ve tecrübe puanı kazandırır; seviye atladıkça yeni yatırımlar ve bölgeler açılır.' },
+  { target: 'quest', title: 'Görevler yol gösterir', text: 'Ne yapacağını bilmiyorsan görevi takip et. Her görev para ve tecrübe puanı kazandırır; seviye atladıkça yeni yatırımlar ve daha değerli arsalar açılır.' },
   { target: 'nav-istasyon', title: 'İstasyon menüsü', text: 'Yakıt fiyatlarını, pompaları ve istasyonun genel durumunu buradan yönetirsin.' },
   {
     target: 'panel',
     panel: 'istasyon',
     title: 'Fiyat = müşteri',
-    text: 'Fiyatın rakibin altındaysa daha çok araç gelir ama litre başı kârın azalır. Yeşil/kırmızı karşılaştırmaya bakarak dengeyi bul. Yakındaki rakip istasyonlar bölgedeki fiyatı belirler.',
+    text: 'Fiyatın rakibin altındaysa daha çok araç gelir ama litre başı kârın azalır. Yeşil/kırmızı karşılaştırmaya bakarak dengeyi bul. Aynı yol üzerindeki komşu rakip istasyonlar fiyatı belirler.',
   },
   {
     target: 'nav-tedarik',
@@ -47,13 +47,13 @@ const STEPS: Step[] = [
     target: 'nav-harita',
     panel: 'harita',
     title: 'Haritada büyü',
-    text: 'Haritada 9 bölge var ve her bölgede tek bir istasyon olabilir. Boş arsaları rakiplerden önce satın al! Rakibe ait bir bölgeyi seçip istasyonunu satın alma teklifi de verebilirsin.',
+    text: 'Her ilçede 20 istasyon arsası var; bazıları rakiplerin. Boş arsaları rakiplerden önce al, rakip istasyonlara teklif ver. “Türkiye” sekmesinden 81 ilin 973 ilçesinin hepsinde şube açabilirsin.',
   },
   {
     target: 'nav-rekabet',
     panel: 'rekabet',
     title: 'Rakiplerle yarış',
-    text: '3 rakip zincir de büyümeye çalışıyor: arsa alıyor, indirim kampanyası yapıyor. Sıralama tablosunda şirket değeri ve pazar payını takip et. Hedef: 1. sıra!',
+    text: '6 rakip zincir de senin ilçelerinde büyümeye çalışıyor: arsa alıyor, indirim kampanyası yapıyor. Sıralama tablosunda şirket değeri ve pazar payını takip et. Hedef: 1. sıra!',
   },
   { target: 'rank', title: 'Sıralaman', text: 'Şu anki sıran her zaman burada. Dokunursan rekabet tablosu açılır.' },
   {
@@ -143,12 +143,13 @@ export function Tutorial() {
   const [vw, setVw] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   // first launch: start the tour once the scene had a moment to appear
+  const setupDone = useGame((s) => s.company.setupDone);
   useEffect(() => {
-    if (done || step != null) return;
+    // only once a district was picked on the start screen
+    if (done || !setupDone || useGame.getState().ui.tour != null) return;
     const t = setTimeout(() => start(), 1800);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [done, setupDone, start]);
 
   const s = step != null ? STEPS[step] : null;
 

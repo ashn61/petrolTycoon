@@ -3,7 +3,7 @@
 
 import type { FuelType, MarketItemId, StaffRole, VehicleKind, WeatherKind } from '../types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const START_MONEY = 250_000;
 export const START_TIME = 6 * 60; // day 1, 06:00
 export const MINUTES_PER_DAY = 24 * 60;

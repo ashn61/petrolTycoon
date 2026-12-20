@@ -52,9 +52,9 @@ function migrateV1(old: AnyObj): AnyObj {
 /** Fill any fields added in later versions with defaults. */
 function migrate(raw: AnyObj): CompanyState {
   const state = (Array.isArray(raw.stations) ? raw : migrateV1(raw)) as unknown as CompanyState;
-  const base = createInitialCompany(state.companyName);
+  const base = createInitialCompany(state.companyName, state.homeDistrict);
   const stations = state.stations.map((st) => {
-    const def = createStation(st.regionId ?? 'merkez', st.stationId, st.stationName, st.openedDay ?? 1);
+    const def = createStation(st.regionId, st.stationId, st.stationName, st.openedDay ?? 1);
     return {
       ...def,
       ...st,
@@ -100,6 +100,8 @@ function parse(raw: string | null): CompanyState | null {
   if (!raw) return null;
   try {
     const env = JSON.parse(raw) as SaveEnvelope;
+    // saves from before the Turkey map are not used (all old data is reset)
+    if (env && (env.version ?? 1) < SAVE_VERSION) return null;
     if (!env || !isValidState(env.state)) {
       console.error('[save] Kayıt dosyası geçersiz');
       return null;
@@ -111,11 +113,26 @@ function parse(raw: string | null): CompanyState | null {
   }
 }
 
+/**
+ * Turkey map release: every older save (all slots, backups and legacy copies) is deleted once,
+ * so everybody starts fresh on the new map.
+ */
+function purgeOldSaves() {
+  for (const k of Object.keys(localStorage)) {
+    if (!k.startsWith('pst.save')) continue;
+    let version = 0;
+    try {
+      version = (JSON.parse(localStorage.getItem(k) ?? '') as SaveEnvelope)?.version ?? 0;
+    } catch {
+      version = 0;
+    }
+    if (k.includes('.legacy') || version < SAVE_VERSION) localStorage.removeItem(k);
+  }
+}
+
 export function loadGame(): CompanyState | null {
   try {
-    // one-time safety copy of a pre-multi-station (v1) save before it is migrated
-    const rawMain = localStorage.getItem(KEY);
-    if (rawMain && !rawMain.includes('"stations"') && !localStorage.getItem(`${KEY}.legacy-v1`)) localStorage.setItem(`${KEY}.legacy-v1`, rawMain);
+    purgeOldSaves();
     const main = parse(localStorage.getItem(KEY));
     if (main) return main;
     const backup = parse(localStorage.getItem(BACKUP_KEY));

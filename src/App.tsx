@@ -15,6 +15,7 @@ import { Button, Stat, num, tl } from './ui/kit';
 import { MapPanel } from './ui/panels/MapPanel';
 import { RivalsPanel } from './ui/panels/RivalsPanel';
 import { Tutorial } from './ui/Tutorial';
+import { NewGameScreen } from './ui/NewGame';
 import { Icon, type IconName } from './ui/icons';
 
 const GameCanvas = lazy(() => import('./scene/GameCanvas'));
@@ -202,6 +203,7 @@ export default function App() {
         <ReportModal />
         <GameOver />
         <Tutorial />
+        <NewGameScreen />
       </div>
       {active === false && <TabBlocked onTakeOver={() => takeOver(lockHandlers, setActive)} />}
     </div>
